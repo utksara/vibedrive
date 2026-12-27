@@ -1,0 +1,21 @@
+{
+  "name": "vibedrive-pune",
+  "version": "1.0.0",
+  "description": "VibeDrive: Pune — An aesthetic 3D scenic driving game inspired by Pune's hills, 10–24 floor towers, real-time sky astronomy, and chillsynth radio.",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "start": "electron .",
+    "package:win": "vite build && electron-packager . VibeDrive --platform=win32 --arch=x64 --out=bin/windows --overwrite --prune=true --ignore=\"^/(bin|src|music/\\.gitkeep|\\.git)\"",
+    "package:linux": "vite build && electron-packager . vibedrive --platform=linux --arch=x64 --out=bin/linux --overwrite --prune=true --ignore=\"^/(bin|src|music/\\.gitkeep|\\.git)\""
+  },
+  "dependencies": {
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "electron": "^33.2.1",
+    "@electron/packager": "^18.3.6",
+    "vite": "^6.0.3"
+  }
+}

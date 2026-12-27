@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: data:;"
+    />
+    <title>VibeDrive: Pune</title>
+    <link rel="stylesheet" href="./src/styles.css" />
+  </head>
+  <body>
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Hidden file input for browser drag/pick custom music tracks -->
+    <input id="music-file-input" type="file" accept="audio/*" style="display: none" />
+
+    <!-- MENU OVERLAY (Live 3D static Pune city renders behind this!) -->
+    <div id="menu-overlay" class="overlay visible">
+      <div class="menu-shell">
+        <header class="menu-header">
+          <div>
+            <div class="eyebrow">PUNE OPEN-WORLD SCENIC DRIVE · 18.52°N 73.86°E</div>
+            <h1 class="brand-title">VIBEDRIVE</h1>
+          </div>
+          <div id="menu-astro-pill" class="astro-pill">
+            <span class="astro-dot"></span>
+            <span id="menu-astro-text">Computing Pune sky…</span>
+          </div>
+        </header>
+
+        <section class="menu-section">
+          <div class="section-label">1 · CHOOSE TIMING &amp; SKY AESTHETIC</div>
+          <div id="timing-grid" class="timing-grid"></div>
+        </section>
+
+        <section class="menu-section">
+          <div class="section-label">2 · CHOOSE DESTINATION ON STATIC PUNE MAP</div>
+          <div id="destination-grid" class="destination-grid"></div>
+        </section>
+
+        <footer class="menu-footer">
+          <div class="paint-picker">
+            <span class="paint-label">CAR COLOR</span>
+            <div id="paint-swatches" class="paint-swatches"></div>
+          </div>
+          <div class="music-mode-picker">
+            <span class="paint-label">MUSIC SOURCE</span>
+            <div class="segmented-toggle" id="menu-music-toggle">
+              <button type="button" class="seg-btn" data-mode="chrome" title="Opens YouTube in your signed-in Google Chrome (no ads with YouTube login)">Chrome (Signed-In)</button>
+              <button type="button" class="seg-btn" data-mode="inapp" title="Persistent in-app YouTube player (click YT to sign in once)">In-App YT</button>
+              <button type="button" class="seg-btn" data-mode="offline" title="100% offline built-in Chillsynth & local music folder">Offline</button>
+            </div>
+          </div>
+          <div class="menu-summary">
+            <div id="menu-traffic-summary" class="summary-line">Traffic: Moderate</div>
+            <div id="menu-music-summary" class="summary-sub">Playlist: Dusk Chillsynth</div>
+          </div>
+          <button id="btn-start-drive" class="btn-primary">
+            Start Drive <span class="btn-sub">Task 1/2 · To Destination</span>
+          </button>
+        </footer>
+      </div>
+    </div>
+
+    <!-- ALWAYS-VISIBLE STATIC PUNE MINIMAP (Bottom-Left Corner) -->
+    <div id="minimap-dock" class="minimap-dock glass-card hidden">
+      <div class="minimap-header">
+        <span class="minimap-title">PUNE MAP</span>
+        <span class="minimap-tip">Click pin to navigate</span>
+      </div>
+      <canvas id="minimap-canvas"></canvas>
+    </div>
+
+    <!-- DRIVING HUD -->
+    <div id="hud" class="hud hidden">
+      <div class="hud-top-left">
+        <div class="glass-card task-card">
+          <div class="task-row">
+            <span id="hud-task-badge" class="task-badge">TASK 1 / 2</span>
+            <span id="hud-distance" class="hud-distance">1.65 km via GPS</span>
+          </div>
+          <div id="hud-route-title" class="route-title">Home → Hilltop Restaurant</div>
+          <div class="progress-track">
+            <div id="hud-progress-fill" class="progress-fill"></div>
+          </div>
+          <div class="meta-row">
+            <span id="hud-astro" class="meta-item">Pune · 18:30 IST</span>
+            <span class="meta-sep">•</span>
+            <span id="hud-traffic" class="meta-item">Traffic: Light</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-top-right">
+        <button id="btn-hud-menu" class="hud-chip" title="Trip Menu (Esc)">Menu</button>
+        <button id="btn-hud-camera" class="hud-chip" title="Switch Camera (C)">Cam: Chase</button>
+        <button id="btn-hud-gps" class="hud-chip active" title="Toggle 3D Road GPS Guide (G)">GPS Line: On</button>
+        <button id="btn-hud-cruise" class="hud-chip" title="Toggle Speed Cruise (X)">Cruise: Off</button>
+        <button id="btn-hud-hide" class="hud-chip" title="Minimal HUD (H)">HUD</button>
+      </div>
+
+      <!-- Car Radio positioned bottom-center cleanly beside the bottom-left Minimap -->
+      <div class="hud-bottom-center">
+        <div class="glass-card radio-card">
+          <div class="radio-top">
+            <div class="visualizer" id="radio-visualizer">
+              <span></span><span></span><span></span><span></span>
+              <span></span><span></span><span></span><span></span>
+            </div>
+            <div class="radio-info">
+              <div id="radio-track-title" class="radio-title">Nightride</div>
+              <div class="radio-meta">
+                <span id="radio-track-artist">A.L.I.S.O.N</span>
+                <span id="radio-source-badge" class="source-badge">YouTube</span>
+              </div>
+            </div>
+          </div>
+          <div class="radio-controls">
+            <button id="btn-radio-prev" class="icon-btn" title="Previous track ([)">
+              <svg viewBox="0 0 16 16"><path d="M11.5 2.5L5.5 8l6 5.5V2.5zM3.5 2.5h1.5v11H3.5v-11z"/></svg>
+            </button>
+            <button id="btn-radio-next" class="icon-btn" title="Next track (])">
+              <svg viewBox="0 0 16 16"><path d="M4.5 2.5L10.5 8l-6 5.5V2.5zM11 2.5h1.5v11H11v-11z"/></svg>
+            </button>
+            <button id="btn-radio-mute" class="icon-btn" title="Mute / Unmute (M)">
+              <svg viewBox="0 0 16 16"><path d="M2 5.5h3l4-3.5v12l-4-3.5H2v-5zm9.5 2.5a3 3 0 0 0-1.1-2.3l-.9 1.1a1.6 1.6 0 0 1 0 2.4l.9 1.1A3 3 0 0 0 11.5 8zm2.3 0a5.3 5.3 0 0 0-2-4.1l-.9 1.1a3.9 3.9 0 0 1 0 6l.9 1.1a5.3 5.3 0 0 0 2-4.1z"/></svg>
+            </button>
+            <button id="btn-radio-mode" class="icon-btn mode-btn" title="Cycle Chrome (Signed-In) / In-App YT / Offline Synth">
+              Chrome YT
+            </button>
+            <button id="btn-radio-ytwin" class="icon-btn" title="Open track in Chrome or show In-App YouTube login window">
+              YT
+            </button>
+            <button id="btn-radio-load" class="icon-btn load-btn" title="Load local audio file">
+              + File
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-bottom-right">
+        <div class="glass-card speed-card">
+          <div class="speed-readout">
+            <span id="hud-compass" class="compass-pill">N</span>
+            <span id="hud-speed">0</span>
+            <span class="speed-unit">km/h</span>
+          </div>
+          <div class="controls-hint">WASD Free 3D Steer &amp; U-Turn · Space Brake · Drag Sky · C Cam · G GPS</div>
+        </div>
+      </div>
+    </div>
+
+    <div id="hud-hidden-hint" class="hidden-hint hidden">Press H to show full HUD</div>
+
+    <!-- ARRIVED AT DESTINATION OVERLAY (Task 1 Complete -> Prompt Task 2: Drive Home) -->
+    <div id="arrival-overlay" class="overlay modal-bottom hidden">
+      <div class="arrival-card glass-card">
+        <div class="eyebrow">TASK 1 OF 2 COMPLETE</div>
+        <h2 id="arrival-title" class="arrival-title">Arrived at Hilltop Restaurant</h2>
+        <p id="arrival-desc" class="arrival-desc">
+          Take a moment to enjoy the colors of Pune. Ready to navigate back home?
+        </p>
+
+        <div class="return-timing-row">
+          <span class="return-timing-label">Drive Home Timing:</span>
+          <div id="return-timing-pills" class="return-timing-pills"></div>
+        </div>
+
+        <div class="arrival-actions">
+          <button id="btn-drive-home" class="btn-primary">
+            Drive Home <span class="btn-sub">Task 2/2 · Navigate Back to Home</span>
+          </button>
+          <button id="btn-arrival-menu" class="btn-secondary">Open Menu</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- WELCOME HOME OVERLAY (Task 2 Complete) -->
+    <div id="home-overlay" class="overlay modal-bottom hidden">
+      <div class="arrival-card glass-card">
+        <div class="eyebrow">BOTH TASKS COMPLETE</div>
+        <h2 class="arrival-title">Welcome Home</h2>
+        <p id="home-summary" class="arrival-desc">
+          Round trip complete.
+        </p>
+        <div class="arrival-actions">
+          <button id="btn-new-drive" class="btn-primary">Plan Another Drive</button>
+          <button id="btn-drive-again" class="btn-secondary">Drive Route Again</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast" class="toast hidden"></div>
+
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
