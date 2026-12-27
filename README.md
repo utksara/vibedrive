@@ -59,9 +59,10 @@ Traffic density and vehicle mix dynamically combine both **timing** and **destin
 
 ```bash
 npm install
-npm run dev          # Run in browser dev mode
-npm run build        # Build production web bundle to dist/
-npm start            # Launch via Electron
-npm run package:win  # Package standalone Windows exe
+npm run trees:process # Fetch real Wikimedia tree photos for src/items_list.yaml -> src/tree_geometries.json
+npm run dev           # Run in browser dev mode
+npm run build         # Build production web bundle to dist/
+npm start             # Launch via Electron
+npm run package:win   # Package standalone Windows exe
 npm run package:linux # Package standalone Linux binary
 ```

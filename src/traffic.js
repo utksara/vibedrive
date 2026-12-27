@@ -3,7 +3,7 @@
 // and dynamically adjust density & car/truck mix based on BOTH Timing AND Destination.
 
 import * as THREE from 'three';
-import { computeTrafficProfile, TIMINGS } from './config.js';
+import { computeTrafficProfile, getCityLightDistribution } from './config.js';
 import { LANE_OFFSET } from './map.js';
 
 const CAR_COLORS = [
@@ -125,6 +125,49 @@ function sampleEdgeAt(edge, u, forward) {
   return { pos, tan, right };
 }
 
+// Exact 2D Oriented Bounding Box (OBB) collision test via Separating Axis Theorem (SAT).
+// Returns { overlap, nx, nz } pushing box A cleanly out of box B, or null if geometries do not touch.
+export function testObb2D(a, b) {
+  const dx = a.x - b.x;
+  const dz = a.z - b.z;
+  const maxR = a.boundR + b.boundR;
+  if (dx * dx + dz * dz > maxR * maxR) return null;
+
+  const aRx = -a.fz;
+  const aRz = a.fx;
+  const bRx = -b.fz;
+  const bRz = b.fx;
+
+  const axes = [
+    [a.fx, a.fz],
+    [aRx, aRz],
+    [b.fx, b.fz],
+    [bRx, bRz]
+  ];
+
+  let minOverlap = Infinity;
+  let mtvX = 0;
+  let mtvZ = 0;
+
+  for (let i = 0; i < 4; i++) {
+    const nx = axes[i][0];
+    const nz = axes[i][1];
+    const projDelta = dx * nx + dz * nz;
+    const rA = Math.abs(a.fx * nx + a.fz * nz) * a.halfL + Math.abs(aRx * nx + aRz * nz) * a.halfW;
+    const rB = Math.abs(b.fx * nx + b.fz * nz) * b.halfL + Math.abs(bRx * nx + bRz * nz) * b.halfW;
+    const overlap = rA + rB - Math.abs(projDelta);
+    if (overlap <= 0) return null;
+    if (overlap < minOverlap) {
+      minOverlap = overlap;
+      const sign = projDelta >= 0 ? 1 : -1;
+      mtvX = nx * sign;
+      mtvZ = nz * sign;
+    }
+  }
+
+  return { overlap: minOverlap, nx: mtvX, nz: mtvZ };
+}
+
 export class TrafficSystem {
   constructor(scene) {
     this.scene = scene;
@@ -189,6 +232,9 @@ export class TrafficSystem {
       const baseSpeed = isTruck ? 8.5 + Math.random() * 3.5 : 11.5 + Math.random() * 6.0;
       const laneOffset = -(edge.width >= 17 ? (isTruck ? 5.6 : 3.2 + Math.random() * 2.2) : LANE_OFFSET * 0.78);
 
+      // Exact visual mesh half-extents (matches createCarMesh & createTruckMesh geometry!)
+      const halfW = isTruck ? 1.23 : 0.91;
+      const halfL = isTruck ? 3.8 : 2.08;
       const v = {
         mesh,
         isTruck,
@@ -200,7 +246,9 @@ export class TrafficSystem {
         laneOffset,
         pos: new THREE.Vector3(),
         fwd: new THREE.Vector3(0, 0, -1),
-        radius: isTruck ? 3.2 : 2.1
+        halfW,
+        halfL,
+        boundR: Math.hypot(halfW, halfL)
       };
       this._placeVehicle(v);
       this.group.add(mesh);
@@ -211,7 +259,7 @@ export class TrafficSystem {
   }
 
   applyTiming(timingId) {
-    const on = TIMINGS[timingId].lights.headlightsOn;
+    const { headlightsOn: on } = getCityLightDistribution(timingId);
     this.headlightMat.color.set(on ? '#fff3cf' : '#c2c5cb');
     this.taillightMat.color.set(on ? '#ff2a3c' : '#8f1f29');
     this.amberMat.color.set(on ? '#ffb545' : '#c78a32');
@@ -287,16 +335,42 @@ export class TrafficSystem {
 
       this._placeVehicle(v);
 
-      // Soft, non-punishing bumper collision with player car
-      const dx = player.pos.x - v.pos.x;
-      const dz = player.pos.z - v.pos.z;
-      const d = Math.hypot(dx, dz);
-      const minSep = v.radius + 1.85;
-      if (d < minSep && d > 0.01) {
-        const push = (minSep - d) * 0.65;
-        player.pos.x += (dx / d) * push;
-        player.pos.z += (dz / d) * push;
-        player.speed *= 0.7;
+      // Exact geometric OBB-vs-OBB SAT collision with player car (zero invisible side forcefield!)
+      if (Math.abs(player.pos.y - v.pos.y) < 2.8) {
+        const pFx = Math.sin(player.yaw);
+        const pFz = Math.cos(player.yaw);
+        const vHorizLen = Math.hypot(v.fwd.x, v.fwd.z) || 1;
+        const hit = testObb2D(
+          {
+            x: player.pos.x,
+            z: player.pos.z,
+            fx: pFx,
+            fz: pFz,
+            halfW: 0.96, // Exact player car bumper half-width (1.92 / 2)
+            halfL: 2.21, // Exact player car bumper half-length (4.42 / 2)
+            boundR: 2.41
+          },
+          {
+            x: v.pos.x,
+            z: v.pos.z,
+            fx: v.fwd.x / vHorizLen,
+            fz: v.fwd.z / vHorizLen,
+            halfW: v.halfW,
+            halfL: v.halfL,
+            boundR: v.boundR
+          }
+        );
+
+        if (hit) {
+          player.pos.x += hit.nx * hit.overlap;
+          player.pos.z += hit.nz * hit.overlap;
+          // Damp only velocity component pushing into the vehicle; allow smooth side-grazing!
+          const velDotNormal = (pFx * hit.nx + pFz * hit.nz) * player.speed;
+          if (velDotNormal < 0) {
+            player.speed *= 0.65;
+          }
+          player.syncTransform();
+        }
       }
     }
   }

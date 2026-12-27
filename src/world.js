@@ -7,7 +7,8 @@
 
 import * as THREE from 'three';
 import { WORLD_HALF_SIZE } from './map.js';
-import { TIMINGS } from './config.js';
+import { TIMINGS, getCityLightDistribution } from './config.js';
+import { NativePuneTreeSystem } from './trees.js';
 
 function mulberry32(seed) {
   let a = seed >>> 0;
@@ -87,7 +88,7 @@ function createBuildingMaterialSet() {
       frame: '#7d7066',
       winOff: '#2e3a47',
       litColors: ['#ffd48a', '#ffe7b8', '#ffbd69', '#cfe6ff'],
-      litProb: 0.44
+      varianceSign: -1.0
     },
     {
       wallBase: '#8793a3',
@@ -96,7 +97,7 @@ function createBuildingMaterialSet() {
       frame: '#495566',
       winOff: '#233245',
       litColors: ['#d7ecff', '#ffe2ad', '#b8deff', '#fff0cf'],
-      litProb: 0.5
+      varianceSign: -0.35
     },
     {
       wallBase: '#dfd7ca',
@@ -105,7 +106,7 @@ function createBuildingMaterialSet() {
       frame: '#92877c',
       winOff: '#303b48',
       litColors: ['#ffd68c', '#ffe9bc', '#ffbe73', '#e0f0ff'],
-      litProb: 0.42
+      varianceSign: 0.35
     },
     {
       wallBase: '#6f737d',
@@ -114,7 +115,7 @@ function createBuildingMaterialSet() {
       frame: '#4a4e57',
       winOff: '#1f2836',
       litColors: ['#ffcf82', '#ffe4ad', '#ffaa5a', '#d2e8ff'],
-      litProb: 0.46
+      varianceSign: 1.0
     }
   ];
 
@@ -125,14 +126,14 @@ function createBuildingMaterialSet() {
     const dCtx = diffCanvas.getContext('2d');
 
     const emisCanvas = document.createElement('canvas');
-    emisCanvas.width = 512;
-    emisCanvas.height = 1024;
+    emisCanvas.width = 256;
+    emisCanvas.height = 512;
     const eCtx = emisCanvas.getContext('2d');
 
     dCtx.fillStyle = style.wallBase;
     dCtx.fillRect(0, 0, 512, 1024);
     eCtx.fillStyle = '#000000';
-    eCtx.fillRect(0, 0, 512, 1024);
+    eCtx.fillRect(0, 0, 256, 512);
 
     const rand = mulberry32(4100 + sIdx * 317);
     const floors = 24;
@@ -140,6 +141,9 @@ function createBuildingMaterialSet() {
     const floorH = 1024 / floors;
     const colW = 512 / cols;
 
+    // Precompute deterministic per-window rank in [0, 1) so any target litFraction (0%, 5%, 20%, 50%)
+    // lights up the EXACT requested percentage of windows dynamically!
+    const windows = [];
     for (let f = 0; f < floors; f++) {
       const y = f * floorH;
       dCtx.fillStyle = style.band;
@@ -163,17 +167,35 @@ function createBuildingMaterialSet() {
         dCtx.fillStyle = style.frame;
         dCtx.fillRect(x + padX - 1, y + padY + h * 0.74, w + 2, 3);
 
-        if (rand() < style.litProb) {
-          const litCol = style.litColors[Math.floor(rand() * style.litColors.length)];
-          const brightness = 0.55 + rand() * 0.45;
-          eCtx.globalAlpha = brightness;
-          eCtx.fillStyle = litCol;
-          eCtx.fillRect(x + padX + 2, y + padY + 2, w - 4, h * 0.68);
-          eCtx.globalAlpha = brightness * 0.3;
-          eCtx.fillRect(x + padX, y + padY + h * 0.74, w, h * 0.24);
-          eCtx.globalAlpha = 1.0;
-        }
+        windows.push({
+          rank: rand(),
+          color: style.litColors[Math.floor(rand() * style.litColors.length)],
+          brightness: 0.62 + rand() * 0.38,
+          // Coordinates mapped to 256x512 emissive canvas (0.5x scale)
+          ex: (x + padX) * 0.5,
+          ey: (y + padY) * 0.5,
+          ew: w * 0.5,
+          eh: h * 0.5
+        });
       }
+    }
+
+    // Shuffle stratified uniform ranks so empirical lit count matches target fraction within <1%!
+    for (let i = windows.length - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      const tmp = windows[i].rank;
+      windows[i].rank = windows[j].rank;
+      windows[j].rank = tmp;
+    }
+    windows.forEach((win, idx) => {
+      win.rank = (idx + 0.5) / windows.length;
+    });
+    // Shuffle order again so lit windows are distributed organically across floors & columns
+    for (let i = windows.length - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      const tmp = windows[i].rank;
+      windows[i].rank = windows[j].rank;
+      windows[j].rank = tmp;
     }
 
     const diffTex = new THREE.CanvasTexture(diffCanvas);
@@ -187,7 +209,7 @@ function createBuildingMaterialSet() {
     emisTex.wrapT = THREE.RepeatWrapping;
     emisTex.colorSpace = THREE.SRGBColorSpace;
 
-    return new THREE.MeshStandardMaterial({
+    const mat = new THREE.MeshStandardMaterial({
       map: diffTex,
       emissive: new THREE.Color('#ffffff'),
       emissiveMap: emisTex,
@@ -195,6 +217,37 @@ function createBuildingMaterialSet() {
       roughness: sIdx === 1 ? 0.38 : 0.76,
       metalness: sIdx === 1 ? 0.28 : 0.06
     });
+
+    mat.userData.updateWindowLighting = (litFractionMean, litFractionStd) => {
+      eCtx.globalAlpha = 1.0;
+      eCtx.fillStyle = '#000000';
+      eCtx.fillRect(0, 0, 256, 512);
+
+      const styleFrac =
+        litFractionMean <= 0
+          ? 0
+          : Math.max(0, Math.min(1, litFractionMean + style.varianceSign * litFractionStd));
+
+      let litCount = 0;
+      if (styleFrac > 0) {
+        for (let i = 0; i < windows.length; i++) {
+          const win = windows[i];
+          if (win.rank < styleFrac) {
+            litCount++;
+            eCtx.globalAlpha = win.brightness;
+            eCtx.fillStyle = win.color;
+            eCtx.fillRect(win.ex + 1, win.ey + 1, win.ew - 2, win.eh * 0.68);
+            eCtx.globalAlpha = win.brightness * 0.3;
+            eCtx.fillRect(win.ex, win.ey + win.eh * 0.74, win.ew, win.eh * 0.24);
+          }
+        }
+        eCtx.globalAlpha = 1.0;
+      }
+      emisTex.needsUpdate = true;
+      return { litCount, totalCount: windows.length };
+    };
+
+    return mat;
   });
 }
 
@@ -326,12 +379,15 @@ export class PuneWorld {
     });
     this.beaconMat = new THREE.MeshBasicMaterial({ color: '#ff2b3a' });
     this.warmLightMat = new THREE.MeshBasicMaterial({ color: '#ffd58a' });
+    this.landmarkGlassMat = new THREE.MeshBasicMaterial({ color: '#ffcf7a' });
+    this.lastCityLightStats = { litCount: 0, totalCount: 0, litFraction: 0 };
 
     this.animatedWaterfalls = [];
     this.mistParticles = null;
     this.targetRings = {}; // landmarkId -> { ring, pillar }
     this.gpsLineMesh = null;
     this.distantRidgeMat = null;
+    this.treeSystem = new NativePuneTreeSystem();
   }
 
   buildStaticWorld(map, timingId) {
@@ -344,7 +400,7 @@ export class PuneWorld {
     this._buildRoadNetwork(map);
     this._buildPuneHighRises(map, rand);
     this._buildStreetlights(map);
-    this._buildCityAndHillTrees(map, rand);
+    this.treeSystem.buildIntoWorld(map, this.root, rand);
     this._buildAllSixPermanentLandmarks(map, rand);
     this._init3DGpsRibbon();
 
@@ -571,12 +627,12 @@ export class PuneWorld {
           hasBeacon: floors >= 18
         });
 
-        // Register solid AABB collider for true 3D free driving
+        // Register exact footprint AABB collider for true 3D free driving
         map.buildingColliders.push({
-          minX: jx - w * 0.52,
-          maxX: jx + w * 0.52,
-          minZ: jz - d * 0.52,
-          maxZ: jz + d * 0.52
+          minX: jx - w * 0.5,
+          maxX: jx + w * 0.5,
+          minZ: jz - d * 0.5,
+          maxZ: jz + d * 0.5
         });
       }
     }
@@ -713,112 +769,8 @@ export class PuneWorld {
     }
   }
 
-  // 6. Pune Rain Trees, Flowering Gulmohars & Sahyadri Hillside Foliage
-  _buildCityAndHillTrees(map, rand) {
-    const trunks = [];
-    const greenCrowns = [];
-    const gulmoharCrowns = [];
-
-    // Roadside avenue trees along every edge
-    for (const edge of map.edges) {
-      const isGreen = edge.style === 'green_lane' || edge.style === 'ghat_road' || edge.style === 'tekdi_climb';
-      const step = isGreen ? 2 : 3;
-      for (let i = 2; i < edge.samples.length - 2; i += step) {
-        const s = edge.samples[i];
-        for (const side of [-1, 1]) {
-          if (rand() > (isGreen ? 0.78 : 0.42)) continue;
-          const lat = side * (edge.width * 0.5 + 4.5 + rand() * 6.5);
-          const wp = s.pos.clone().addScaledVector(s.right, lat);
-          if (map.getRoadDistanceAt(wp.x, wp.z) < 12.5) continue;
-          const y = map.getHeightAt(wp.x, wp.z);
-          const h = (isGreen ? 5.6 : 4.6) + rand() * 3.4;
-          const crownR = (isGreen ? 4.0 : 3.0) + rand() * 2.0;
-          const isGulmohar = rand() < (isGreen ? 0.24 : 0.15);
-
-          trunks.push({ x: wp.x, y: y + h * 0.45, z: wp.z, h, r: 0.3 });
-          const target = isGulmohar ? gulmoharCrowns : greenCrowns;
-          target.push({ x: wp.x, y: y + h + crownR * 0.18, z: wp.z, r: crownR, flat: 0.62 });
-          target.push({
-            x: wp.x + (rand() - 0.5) * crownR * 0.75,
-            y: y + h + crownR * 0.05,
-            z: wp.z + (rand() - 0.5) * crownR * 0.75,
-            r: crownR * 0.7,
-            flat: 0.58
-          });
-        }
-      }
-    }
-
-    // Scattered hillside canopy trees on Vetal Tekdi & Western Sahyadri slopes
-    for (let i = 0; i < 420; i++) {
-      const x = (rand() - 0.5) * 2300;
-      const z = (rand() - 0.5) * 2300;
-      if (map.getRoadDistanceAt(x, z) < 18) continue;
-      const y = map.getHeightAt(x, z);
-      const inGreen =
-        y > 7 ||
-        Math.hypot(x - 470, z - 360) < 220 ||
-        Math.hypot(x - 540, z - -740) < 240;
-      if (!inGreen) continue;
-      const h = 4.2 + rand() * 3.5;
-      const r = 3.0 + rand() * 2.4;
-      trunks.push({ x, y: y + h * 0.4, z, h, r: 0.28 });
-      greenCrowns.push({ x, y: y + h, z, r, flat: 0.68 });
-    }
-
-    const dummy = new THREE.Object3D();
-    if (trunks.length) {
-      const inst = new THREE.InstancedMesh(
-        new THREE.CylinderGeometry(0.7, 1.1, 1, 6),
-        new THREE.MeshStandardMaterial({ color: '#4d3d31', roughness: 0.95 }),
-        trunks.length
-      );
-      trunks.forEach((t, i) => {
-        dummy.position.set(t.x, t.y, t.z);
-        dummy.rotation.set(0, i * 0.7, 0);
-        dummy.scale.set(t.r, t.h, t.r);
-        dummy.updateMatrix();
-        inst.setMatrixAt(i, dummy.matrix);
-      });
-      inst.instanceMatrix.needsUpdate = true;
-      this.root.add(inst);
-    }
-
-    const crownGeo = new THREE.IcosahedronGeometry(1, 1);
-    if (greenCrowns.length) {
-      const inst = new THREE.InstancedMesh(
-        crownGeo,
-        new THREE.MeshStandardMaterial({ color: '#335a38', roughness: 0.9 }),
-        greenCrowns.length
-      );
-      greenCrowns.forEach((c, i) => {
-        dummy.position.set(c.x, c.y, c.z);
-        dummy.rotation.set(0, i * 1.3, 0);
-        dummy.scale.set(c.r, c.r * c.flat, c.r);
-        dummy.updateMatrix();
-        inst.setMatrixAt(i, dummy.matrix);
-      });
-      inst.instanceMatrix.needsUpdate = true;
-      this.root.add(inst);
-    }
-
-    if (gulmoharCrowns.length) {
-      const inst = new THREE.InstancedMesh(
-        crownGeo,
-        new THREE.MeshStandardMaterial({ color: '#c84b34', roughness: 0.85 }),
-        gulmoharCrowns.length
-      );
-      gulmoharCrowns.forEach((c, i) => {
-        dummy.position.set(c.x, c.y, c.z);
-        dummy.rotation.set(0, i * 2.1, 0);
-        dummy.scale.set(c.r * 1.15, c.r * 0.52, c.r * 1.15);
-        dummy.updateMatrix();
-        inst.setMatrixAt(i, dummy.matrix);
-      });
-      inst.instanceMatrix.needsUpdate = true;
-      this.root.add(inst);
-    }
-  }
+  // 6. Native Pune & Sahyadri Trees are now generated from real tree photos in src/trees.js
+  // (using src/items_list.yaml + saved simplified 3D specs in src/tree_geometries.json)
 
   // 7. Build ALL 6 Permanent Static Landmarks simultaneously!
   _buildAllSixPermanentLandmarks(map, rand) {
@@ -907,7 +859,7 @@ export class PuneWorld {
 
     const timber = new THREE.MeshStandardMaterial({ color: '#5c3c28', roughness: 0.82 });
     const stone = new THREE.MeshStandardMaterial({ color: '#8f8477', roughness: 0.9 });
-    const glassGlow = new THREE.MeshBasicMaterial({ color: '#ffcf7a' });
+    const glassGlow = this.landmarkGlassMat;
 
     const deck = new THREE.Mesh(new THREE.BoxGeometry(30, 2.2, 22), stone);
     deck.position.set(0, 0.9, -28);
@@ -1043,7 +995,7 @@ export class PuneWorld {
       color: isBotanicalOpposite ? '#c9d6c8' : '#a85a43',
       roughness: 0.85
     });
-    const glassGlow = new THREE.MeshBasicMaterial({ color: '#ffda94' });
+    const glassGlow = this.landmarkGlassMat;
 
     const body = new THREE.Mesh(new THREE.BoxGeometry(16, 5.6, 11), brickMat);
     body.position.set(24, 2.8, -14);
@@ -1172,19 +1124,46 @@ export class PuneWorld {
 
   applyTiming(timingId) {
     const cfg = TIMINGS[timingId].lights;
+    // Single authoritative city light distribution function!
+    const dist = getCityLightDistribution(timingId);
+
+    let totalLit = 0;
+    let totalWindows = 0;
     for (const mat of this.buildingMaterials) {
-      mat.emissiveIntensity = cfg.windowGlow;
+      if (mat.userData.updateWindowLighting) {
+        const res = mat.userData.updateWindowLighting(dist.litFractionMean, dist.litFractionStd);
+        totalLit += res.litCount;
+        totalWindows += res.totalCount;
+      }
+      mat.emissiveIntensity = dist.windowEmissiveIntensity;
       mat.color.set(cfg.buildingTint);
     }
+    this.lastCityLightStats = {
+      timingId,
+      targetMean: dist.litFractionMean,
+      litCount: totalLit,
+      totalCount: totalWindows,
+      actualLitFraction: totalWindows > 0 ? totalLit / totalWindows : 0,
+      streetlightsOn: dist.streetlightsOn,
+      headlightsOn: dist.headlightsOn
+    };
 
-    const on = cfg.streetlightsOn;
+    const on = dist.streetlightsOn;
     this.lampBulbMat.color.set(on ? cfg.streetlightColor : '#666b72');
     if (this.lampPoolMesh) this.lampPoolMesh.visible = on;
-    this.lampPoolMat.opacity = timingId === 'late_night' ? 0.34 : timingId === 'dusk' ? 0.26 : 0.2;
-    if (this.beaconMesh) this.beaconMesh.visible = on;
+    this.lampPoolMat.opacity = timingId === 'late_night' ? 0.34 : timingId === 'dusk' ? 0.26 : 0.22;
+    if (this.beaconMesh) this.beaconMesh.visible = dist.rooftopBeaconsOn;
+
+    // Landmark fairy lights, lanterns & glowing cafe/restaurant glass obey city light state
+    this.warmLightMat.color.set(dist.landmarkLightsOn ? '#ffd58a' : '#807a72');
+    this.landmarkGlassMat.color.set(dist.landmarkLightsOn ? '#ffcf7a' : '#3a4654');
 
     if (this.distantRidgeMat) {
       this.distantRidgeMat.color.set(TIMINGS[timingId].fog.color).multiplyScalar(0.78);
+    }
+
+    if (this.treeSystem) {
+      this.treeSystem.applyTiming(timingId);
     }
 
     for (const wf of this.animatedWaterfalls) {

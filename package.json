@@ -7,8 +7,9 @@
     "dev": "vite",
     "build": "vite build",
     "start": "electron .",
-    "package:win": "vite build && electron-packager . VibeDrive --platform=win32 --arch=x64 --out=bin/windows --overwrite --prune=true --ignore=\"^/(bin|src|music/\\.gitkeep|\\.git)\"",
-    "package:linux": "vite build && electron-packager . vibedrive --platform=linux --arch=x64 --out=bin/linux --overwrite --prune=true --ignore=\"^/(bin|src|music/\\.gitkeep|\\.git)\""
+    "trees:process": "python3 scripts/process_trees.py",
+    "package:win": "vite build && electron-packager . VibeDrive --platform=win32 --arch=x64 --out=bin/windows --overwrite --prune=true --ignore=\"^/(bin|src|assets|scripts|music/\\.gitkeep|\\.git)\"",
+    "package:linux": "vite build && electron-packager . vibedrive --platform=linux --arch=x64 --out=bin/linux --overwrite --prune=true --ignore=\"^/(bin|src|assets|scripts|music/\\.gitkeep|\\.git)\""
   },
   "dependencies": {
     "three": "^0.170.0"

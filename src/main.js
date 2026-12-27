@@ -86,6 +86,15 @@ class VibeDriveGame {
       setMusicMode: (m) => this.radio.setMusicMode(m).then((res) => this.ui.updateMusicMode(res)),
       toggleHud: (show) => this.ui.toggleHudVisibility(show),
       setInput: (partial) => Object.assign(this.input, partial),
+      getTreeStats: () => ({
+        speciesCount: this.world.treeSystem?.speciesList?.length || 0,
+        counts: this.world.treeSystem?.speciesCounts || {}
+      }),
+      getCityLightStats: () => ({
+        ...this.world.lastCityLightStats,
+        playerHeadlightsOn: this.player.headlightsOn,
+        playerHeadlightIntensity: this.player.headlightSpot.intensity
+      }),
       getState: () => ({
         mode: this.mode,
         activeTask: this.activeTask,

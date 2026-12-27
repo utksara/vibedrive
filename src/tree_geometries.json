@@ -1,0 +1,857 @@
+{
+  "generatedFrom": "src/items_list.yaml",
+  "speciesCount": 9,
+  "species": [
+    {
+      "slug": "arjun",
+      "commonName": "Arjun",
+      "scientificName": "Terminalia arjuna",
+      "description": "Riparian and hillside staple, frequently seen in ghat valleys and around Bhor taluka.",
+      "habitats": [
+        "riparian",
+        "ghat",
+        "dry_hill"
+      ],
+      "source": null,
+      "palette": {
+        "foliageColor": "#36431b",
+        "secondaryFoliageColor": "#616e45",
+        "barkColor": "#4f4736",
+        "blossomColor": null,
+        "blossomDensity": 0.0
+      },
+      "geometry": {
+        "baseHeightMeters": 13.8,
+        "canopyAspect": 0.75,
+        "trunkRatio": 0.36,
+        "trunkRadiusBottom": 0.036,
+        "trunkRadiusTop": 0.02,
+        "branchCount": 4,
+        "aerialRoots": false,
+        "crownShape": "tall_spreading",
+        "silhouetteProfile": [
+          1.0,
+          0.869,
+          0.762,
+          0.784,
+          0.841,
+          0.922
+        ],
+        "crownLobes": [
+          {
+            "dx": 0.0,
+            "dy": 0.667,
+            "dz": 0.0,
+            "rx": 0.196,
+            "ry": 0.282,
+            "rz": 0.196,
+            "tone": "primary"
+          },
+          {
+            "dx": 0.007,
+            "dy": 0.859,
+            "dz": -0.005,
+            "rx": 0.2,
+            "ry": 0.192,
+            "rz": 0.2,
+            "tone": "secondary"
+          },
+          {
+            "dx": 0.125,
+            "dy": 0.565,
+            "dz": 0.0,
+            "rx": 0.112,
+            "ry": 0.179,
+            "rz": 0.112,
+            "tone": "secondary"
+          },
+          {
+            "dx": -0.043,
+            "dy": 0.68,
+            "dz": 0.118,
+            "rx": 0.145,
+            "ry": 0.218,
+            "rz": 0.145,
+            "tone": "primary"
+          },
+          {
+            "dx": -0.125,
+            "dy": 0.565,
+            "dz": 0.0,
+            "rx": 0.112,
+            "ry": 0.179,
+            "rz": 0.112,
+            "tone": "secondary"
+          },
+          {
+            "dx": 0.043,
+            "dy": 0.68,
+            "dz": -0.118,
+            "rx": 0.145,
+            "ry": 0.218,
+            "rz": 0.145,
+            "tone": "primary"
+          }
+        ]
+      }
+    },
+    {
+      "slug": "amla",
+      "commonName": "Amla",
+      "scientificName": "Phyllanthus emblica",
+      "description": "Deciduous-to-semi-evergreen fruit tree suited to drier slopes and edges.",
+      "habitats": [
+        "dry_hill",
+        "courtyard"
+      ],
+      "source": null,
+      "palette": {
+        "foliageColor": "#5d6a2b",
+        "secondaryFoliageColor": "#94a65c",
+        "barkColor": "#56462e",
+        "blossomColor": null,
+        "blossomDensity": 0.0
+      },
+      "geometry": {
+        "baseHeightMeters": 8.0,
+        "canopyAspect": 1.468,
+        "trunkRatio": 0.24,
+        "trunkRadiusBottom": 0.036,
+        "trunkRadiusTop": 0.02,
+        "branchCount": 3,
+        "aerialRoots": false,
+        "crownShape": "feathery_round",
+        "silhouetteProfile": [
+          0.974,
+          0.969,
+          0.924,
+          0.872,
+          0.706,
+          0.56
+        ],
+        "crownLobes": [
+          {
+            "dx": 0.0,
+            "dy": 0.605,
+            "dz": 0.0,
+            "rx": 0.465,
+            "ry": 0.334,
+            "rz": 0.465,
+            "tone": "primary"
+          },
+          {
+            "dx": 0.003,
+            "dy": 0.833,
+            "dz": -0.002,
+            "rx": 0.328,
+            "ry": 0.228,
+            "rz": 0.328,
+            "tone": "secondary"
+          },
+          {
+            "dx": 0.239,
+            "dy": 0.483,
+            "dz": 0.0,
+            "rx": 0.22,
+            "ry": 0.213,
+            "rz": 0.22,
+            "tone": "secondary"
+          },
+          {
+            "dx": -0.082,
+            "dy": 0.62,
+            "dz": 0.225,
+            "rx": 0.284,
+            "ry": 0.258,
+            "rz": 0.284,
+            "tone": "primary"
+          },
+          {
+            "dx": -0.239,
+            "dy": 0.483,
+            "dz": 0.0,
+            "rx": 0.22,
+            "ry": 0.213,
+            "rz": 0.22,
+            "tone": "secondary"
+          },
+          {
+            "dx": 0.082,
+            "dy": 0.62,
+            "dz": -0.225,
+            "rx": 0.284,
+            "ry": 0.258,
+            "rz": 0.284,
+            "tone": "primary"
+          }
+        ]
+      }
+    },
+    {
+      "slug": "apta",
+      "commonName": "Apta",
+      "scientificName": "Bauhinia racemosa",
+      "description": "Small dry-habitat tree common across Maharashtra's scrub and ghat fringes.",
+      "habitats": [
+        "ghat",
+        "dry_hill"
+      ],
+      "source": null,
+      "palette": {
+        "foliageColor": "#626d2c",
+        "secondaryFoliageColor": "#94a65c",
+        "barkColor": "#584d35",
+        "blossomColor": null,
+        "blossomDensity": 0.0
+      },
+      "geometry": {
+        "baseHeightMeters": 6.4,
+        "canopyAspect": 1.36,
+        "trunkRatio": 0.24,
+        "trunkRadiusBottom": 0.036,
+        "trunkRadiusTop": 0.02,
+        "branchCount": 3,
+        "aerialRoots": false,
+        "crownShape": "scrub_irregular",
+        "silhouetteProfile": [
+          1.0,
+          1.0,
+          0.943,
+          0.853,
+          0.786,
+          0.728
+        ],
+        "crownLobes": [
+          {
+            "dx": 0.0,
+            "dy": 0.605,
+            "dz": 0.0,
+            "rx": 0.44,
+            "ry": 0.334,
+            "rz": 0.44,
+            "tone": "primary"
+          },
+          {
+            "dx": 0.017,
+            "dy": 0.833,
+            "dz": -0.012,
+            "rx": 0.339,
+            "ry": 0.228,
+            "rz": 0.339,
+            "tone": "secondary"
+          },
+          {
+            "dx": 0.227,
+            "dy": 0.483,
+            "dz": 0.0,
+            "rx": 0.203,
+            "ry": 0.213,
+            "rz": 0.203,
+            "tone": "secondary"
+          },
+          {
+            "dx": -0.078,
+            "dy": 0.62,
+            "dz": 0.214,
+            "rx": 0.263,
+            "ry": 0.258,
+            "rz": 0.263,
+            "tone": "primary"
+          },
+          {
+            "dx": -0.227,
+            "dy": 0.483,
+            "dz": 0.0,
+            "rx": 0.203,
+            "ry": 0.213,
+            "rz": 0.203,
+            "tone": "secondary"
+          },
+          {
+            "dx": 0.078,
+            "dy": 0.62,
+            "dz": -0.214,
+            "rx": 0.263,
+            "ry": 0.258,
+            "rz": 0.263,
+            "tone": "primary"
+          }
+        ]
+      }
+    },
+    {
+      "slug": "bael",
+      "commonName": "Bael",
+      "scientificName": "Aegle marmelos",
+      "description": "Drought-tolerant tree often found near groves and lower ridges.",
+      "habitats": [
+        "dry_hill",
+        "courtyard"
+      ],
+      "source": null,
+      "palette": {
+        "foliageColor": "#3a5522",
+        "secondaryFoliageColor": "#71964a",
+        "barkColor": "#594f34",
+        "blossomColor": null,
+        "blossomDensity": 0.0
+      },
+      "geometry": {
+        "baseHeightMeters": 9.0,
+        "canopyAspect": 0.873,
+        "trunkRatio": 0.24,
+        "trunkRadiusBottom": 0.036,
+        "trunkRadiusTop": 0.02,
+        "branchCount": 3,
+        "aerialRoots": false,
+        "crownShape": "oval_tier",
+        "silhouetteProfile": [
+          0.968,
+          1.0,
+          1.0,
+          1.0,
+          0.93,
+          0.82
+        ],
+        "crownLobes": [
+          {
+            "dx": 0.0,
+            "dy": 0.605,
+            "dz": 0.0,
+            "rx": 0.3,
+            "ry": 0.334,
+            "rz": 0.3,
+            "tone": "primary"
+          },
+          {
+            "dx": 0.01,
+            "dy": 0.833,
+            "dz": -0.007,
+            "rx": 0.257,
+            "ry": 0.228,
+            "rz": 0.257,
+            "tone": "secondary"
+          },
+          {
+            "dx": 0.141,
+            "dy": 0.483,
+            "dz": 0.0,
+            "rx": 0.131,
+            "ry": 0.213,
+            "rz": 0.131,
+            "tone": "secondary"
+          },
+          {
+            "dx": -0.048,
+            "dy": 0.62,
+            "dz": 0.133,
+            "rx": 0.169,
+            "ry": 0.258,
+            "rz": 0.169,
+            "tone": "primary"
+          },
+          {
+            "dx": -0.141,
+            "dy": 0.483,
+            "dz": 0.0,
+            "rx": 0.131,
+            "ry": 0.213,
+            "rz": 0.131,
+            "tone": "secondary"
+          },
+          {
+            "dx": 0.048,
+            "dy": 0.62,
+            "dz": -0.133,
+            "rx": 0.169,
+            "ry": 0.258,
+            "rz": 0.169,
+            "tone": "primary"
+          }
+        ]
+      }
+    },
+    {
+      "slug": "bahava_golden_shower",
+      "commonName": "Bahava / Golden Shower",
+      "scientificName": "Cassia fistula",
+      "description": "Bright yellow-flowering deciduous tree of lower elevations.",
+      "habitats": [
+        "avenue"
+      ],
+      "source": null,
+      "palette": {
+        "foliageColor": "#769016",
+        "secondaryFoliageColor": "#94b222",
+        "barkColor": "#685638",
+        "blossomColor": "#f8db32",
+        "blossomDensity": 0.85
+      },
+      "geometry": {
+        "baseHeightMeters": 9.2,
+        "canopyAspect": 1.429,
+        "trunkRatio": 0.24,
+        "trunkRadiusBottom": 0.036,
+        "trunkRadiusTop": 0.02,
+        "branchCount": 4,
+        "aerialRoots": false,
+        "crownShape": "cascading_blossom",
+        "silhouetteProfile": [
+          1.0,
+          1.0,
+          0.922,
+          0.805,
+          0.741,
+          0.628
+        ],
+        "crownLobes": [
+          {
+            "dx": 0.0,
+            "dy": 0.605,
+            "dz": 0.0,
+            "rx": 0.452,
+            "ry": 0.334,
+            "rz": 0.452,
+            "tone": "primary"
+          },
+          {
+            "dx": 0.005,
+            "dy": 0.833,
+            "dz": -0.003,
+            "rx": 0.335,
+            "ry": 0.228,
+            "rz": 0.335,
+            "tone": "secondary"
+          },
+          {
+            "dx": 0.239,
+            "dy": 0.483,
+            "dz": 0.0,
+            "rx": 0.214,
+            "ry": 0.213,
+            "rz": 0.214,
+            "tone": "secondary"
+          },
+          {
+            "dx": -0.082,
+            "dy": 0.62,
+            "dz": 0.224,
+            "rx": 0.277,
+            "ry": 0.258,
+            "rz": 0.277,
+            "tone": "primary"
+          },
+          {
+            "dx": -0.239,
+            "dy": 0.483,
+            "dz": 0.0,
+            "rx": 0.214,
+            "ry": 0.213,
+            "rz": 0.214,
+            "tone": "secondary"
+          },
+          {
+            "dx": 0.082,
+            "dy": 0.62,
+            "dz": -0.224,
+            "rx": 0.277,
+            "ry": 0.258,
+            "rz": 0.277,
+            "tone": "primary"
+          }
+        ]
+      }
+    },
+    {
+      "slug": "bakul",
+      "commonName": "Bakul",
+      "scientificName": "Mimusops elengi",
+      "description": "Fragrant evergreen tree used in groves and courtyards.",
+      "habitats": [
+        "courtyard"
+      ],
+      "source": null,
+      "palette": {
+        "foliageColor": "#324333",
+        "secondaryFoliageColor": "#586a56",
+        "barkColor": "#5b554a",
+        "blossomColor": null,
+        "blossomDensity": 0.0
+      },
+      "geometry": {
+        "baseHeightMeters": 10.2,
+        "canopyAspect": 0.85,
+        "trunkRatio": 0.28,
+        "trunkRadiusBottom": 0.036,
+        "trunkRadiusTop": 0.02,
+        "branchCount": 3,
+        "aerialRoots": false,
+        "crownShape": "dense_dome",
+        "silhouetteProfile": [
+          0.939,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "crownLobes": [
+          {
+            "dx": 0.0,
+            "dy": 0.626,
+            "dz": 0.0,
+            "rx": 0.292,
+            "ry": 0.317,
+            "rz": 0.292,
+            "tone": "primary"
+          },
+          {
+            "dx": -0.0,
+            "dy": 0.842,
+            "dz": 0.0,
+            "rx": 0.269,
+            "ry": 0.216,
+            "rz": 0.269,
+            "tone": "secondary"
+          },
+          {
+            "dx": 0.133,
+            "dy": 0.51,
+            "dz": 0.0,
+            "rx": 0.127,
+            "ry": 0.202,
+            "rz": 0.127,
+            "tone": "secondary"
+          },
+          {
+            "dx": -0.046,
+            "dy": 0.64,
+            "dz": 0.125,
+            "rx": 0.165,
+            "ry": 0.245,
+            "rz": 0.165,
+            "tone": "primary"
+          },
+          {
+            "dx": -0.133,
+            "dy": 0.51,
+            "dz": 0.0,
+            "rx": 0.127,
+            "ry": 0.202,
+            "rz": 0.127,
+            "tone": "secondary"
+          },
+          {
+            "dx": 0.046,
+            "dy": 0.64,
+            "dz": -0.125,
+            "rx": 0.165,
+            "ry": 0.245,
+            "rz": 0.165,
+            "tone": "primary"
+          }
+        ]
+      }
+    },
+    {
+      "slug": "banyan",
+      "commonName": "Banyan",
+      "scientificName": "Ficus benghalensis",
+      "description": "Broad-canopied keystone fig across villages and sacred groves.",
+      "habitats": [
+        "courtyard"
+      ],
+      "source": null,
+      "palette": {
+        "foliageColor": "#5e623e",
+        "secondaryFoliageColor": "#8f916c",
+        "barkColor": "#61573f",
+        "blossomColor": null,
+        "blossomDensity": 0.0
+      },
+      "geometry": {
+        "baseHeightMeters": 13.5,
+        "canopyAspect": 1.696,
+        "trunkRatio": 0.24,
+        "trunkRadiusBottom": 0.055,
+        "trunkRadiusTop": 0.036,
+        "branchCount": 5,
+        "aerialRoots": true,
+        "crownShape": "banyan_dome",
+        "silhouetteProfile": [
+          0.992,
+          0.97,
+          0.879,
+          0.749,
+          0.678,
+          0.636
+        ],
+        "crownLobes": [
+          {
+            "dx": 0.0,
+            "dy": 0.605,
+            "dz": 0.0,
+            "rx": 0.494,
+            "ry": 0.334,
+            "rz": 0.494,
+            "tone": "primary"
+          },
+          {
+            "dx": -0.007,
+            "dy": 0.833,
+            "dz": 0.005,
+            "rx": 0.351,
+            "ry": 0.228,
+            "rz": 0.351,
+            "tone": "secondary"
+          },
+          {
+            "dx": 0.343,
+            "dy": 0.483,
+            "dz": 0.0,
+            "rx": 0.269,
+            "ry": 0.213,
+            "rz": 0.269,
+            "tone": "secondary"
+          },
+          {
+            "dx": -0.012,
+            "dy": 0.62,
+            "dz": 0.343,
+            "rx": 0.348,
+            "ry": 0.258,
+            "rz": 0.348,
+            "tone": "primary"
+          },
+          {
+            "dx": -0.277,
+            "dy": 0.483,
+            "dz": 0.202,
+            "rx": 0.269,
+            "ry": 0.213,
+            "rz": 0.269,
+            "tone": "secondary"
+          },
+          {
+            "dx": -0.191,
+            "dy": 0.62,
+            "dz": -0.284,
+            "rx": 0.348,
+            "ry": 0.258,
+            "rz": 0.348,
+            "tone": "primary"
+          },
+          {
+            "dx": 0.106,
+            "dy": 0.483,
+            "dz": -0.326,
+            "rx": 0.269,
+            "ry": 0.213,
+            "rz": 0.269,
+            "tone": "secondary"
+          }
+        ]
+      }
+    },
+    {
+      "slug": "behada",
+      "commonName": "Behada",
+      "scientificName": "Terminalia bellirica",
+      "description": "Large deciduous canopy tree in ghat and foothill forests.",
+      "habitats": [
+        "ghat"
+      ],
+      "source": null,
+      "palette": {
+        "foliageColor": "#768f5c",
+        "secondaryFoliageColor": "#94b26c",
+        "barkColor": "#5f5449",
+        "blossomColor": null,
+        "blossomDensity": 0.0
+      },
+      "geometry": {
+        "baseHeightMeters": 14.5,
+        "canopyAspect": 0.706,
+        "trunkRatio": 0.39,
+        "trunkRadiusBottom": 0.036,
+        "trunkRadiusTop": 0.02,
+        "branchCount": 4,
+        "aerialRoots": false,
+        "crownShape": "grand_umbrella",
+        "silhouetteProfile": [
+          0.975,
+          0.987,
+          0.988,
+          0.989,
+          0.98,
+          0.833
+        ],
+        "crownLobes": [
+          {
+            "dx": 0.0,
+            "dy": 0.683,
+            "dz": 0.0,
+            "rx": 0.239,
+            "ry": 0.268,
+            "rz": 0.239,
+            "tone": "primary"
+          },
+          {
+            "dx": -0.002,
+            "dy": 0.866,
+            "dz": 0.001,
+            "rx": 0.219,
+            "ry": 0.183,
+            "rz": 0.219,
+            "tone": "secondary"
+          },
+          {
+            "dx": 0.115,
+            "dy": 0.585,
+            "dz": 0.0,
+            "rx": 0.106,
+            "ry": 0.171,
+            "rz": 0.106,
+            "tone": "secondary"
+          },
+          {
+            "dx": -0.004,
+            "dy": 0.695,
+            "dz": 0.115,
+            "rx": 0.137,
+            "ry": 0.207,
+            "rz": 0.137,
+            "tone": "primary"
+          },
+          {
+            "dx": -0.093,
+            "dy": 0.585,
+            "dz": 0.068,
+            "rx": 0.106,
+            "ry": 0.171,
+            "rz": 0.106,
+            "tone": "secondary"
+          },
+          {
+            "dx": -0.064,
+            "dy": 0.695,
+            "dz": -0.095,
+            "rx": 0.137,
+            "ry": 0.207,
+            "rz": 0.137,
+            "tone": "primary"
+          },
+          {
+            "dx": 0.036,
+            "dy": 0.585,
+            "dz": -0.109,
+            "rx": 0.106,
+            "ry": 0.171,
+            "rz": 0.106,
+            "tone": "secondary"
+          }
+        ]
+      }
+    },
+    {
+      "slug": "cluster_fig_umbar",
+      "commonName": "Cluster Fig / Umbar",
+      "scientificName": "Ficus racemosa",
+      "description": "Moist-site fig common along streams and ravines.",
+      "habitats": [
+        "riparian"
+      ],
+      "source": null,
+      "palette": {
+        "foliageColor": "#334323",
+        "secondaryFoliageColor": "#60724e",
+        "barkColor": "#302620",
+        "blossomColor": null,
+        "blossomDensity": 0.0
+      },
+      "geometry": {
+        "baseHeightMeters": 12.2,
+        "canopyAspect": 1.3,
+        "trunkRatio": 0.24,
+        "trunkRadiusBottom": 0.036,
+        "trunkRadiusTop": 0.02,
+        "branchCount": 4,
+        "aerialRoots": false,
+        "crownShape": "ravine_fig",
+        "silhouetteProfile": [
+          0.926,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          0.623
+        ],
+        "crownLobes": [
+          {
+            "dx": 0.0,
+            "dy": 0.605,
+            "dz": 0.0,
+            "rx": 0.446,
+            "ry": 0.334,
+            "rz": 0.446,
+            "tone": "primary"
+          },
+          {
+            "dx": -0.0,
+            "dy": 0.833,
+            "dz": 0.0,
+            "rx": 0.412,
+            "ry": 0.228,
+            "rz": 0.412,
+            "tone": "secondary"
+          },
+          {
+            "dx": 0.201,
+            "dy": 0.483,
+            "dz": 0.0,
+            "rx": 0.194,
+            "ry": 0.213,
+            "rz": 0.194,
+            "tone": "secondary"
+          },
+          {
+            "dx": -0.007,
+            "dy": 0.62,
+            "dz": 0.201,
+            "rx": 0.252,
+            "ry": 0.258,
+            "rz": 0.252,
+            "tone": "primary"
+          },
+          {
+            "dx": -0.163,
+            "dy": 0.483,
+            "dz": 0.118,
+            "rx": 0.194,
+            "ry": 0.213,
+            "rz": 0.194,
+            "tone": "secondary"
+          },
+          {
+            "dx": -0.112,
+            "dy": 0.62,
+            "dz": -0.167,
+            "rx": 0.252,
+            "ry": 0.258,
+            "rz": 0.252,
+            "tone": "primary"
+          },
+          {
+            "dx": 0.062,
+            "dy": 0.483,
+            "dz": -0.191,
+            "rx": 0.194,
+            "ry": 0.213,
+            "rz": 0.194,
+            "tone": "secondary"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -15,6 +15,68 @@ export const CAR_PAINTS = [
   { id: 'silver', name: 'Mist Silver', hex: '#9ca7b4', accent: '#6b7582' }
 ];
 
+/**
+ * Single authoritative function deciding the light distribution of ALL city lights
+ * (building apartment windows, streetlights, rooftop beacons, landmark lamps)
+ * and all vehicle headlights (player car + traffic cars/trucks).
+ */
+export function getCityLightDistribution(timingId) {
+  switch (timingId) {
+    case 'early_morning':
+      return {
+        litFractionMean: 0.05, // 5% of city lights ON
+        litFractionStd: 0.015,
+        windowEmissiveIntensity: 0.92,
+        streetlightsOn: true,
+        headlightsOn: true,
+        rooftopBeaconsOn: true,
+        landmarkLightsOn: true
+      };
+    case 'mid_morning':
+    case 'afternoon':
+    case 'pre_evening':
+      return {
+        litFractionMean: 0.0, // No city lights ON (mean = 0)
+        litFractionStd: 0.0,
+        windowEmissiveIntensity: 0.0,
+        streetlightsOn: false,
+        headlightsOn: false, // Car & traffic headlights OFF
+        rooftopBeaconsOn: false,
+        landmarkLightsOn: false
+      };
+    case 'dusk':
+      return {
+        litFractionMean: 0.5, // Max city lights ON (mean = 50%)
+        litFractionStd: 0.06,
+        windowEmissiveIntensity: 1.05,
+        streetlightsOn: true,
+        headlightsOn: true,
+        rooftopBeaconsOn: true,
+        landmarkLightsOn: true
+      };
+    case 'late_night':
+      return {
+        litFractionMean: 0.2, // 20% of city lights ON
+        litFractionStd: 0.04,
+        windowEmissiveIntensity: 1.12,
+        streetlightsOn: true,
+        headlightsOn: true,
+        rooftopBeaconsOn: true,
+        landmarkLightsOn: true
+      };
+    default:
+      return {
+        litFractionMean: 0.0,
+        litFractionStd: 0.0,
+        windowEmissiveIntensity: 0.0,
+        streetlightsOn: false,
+        headlightsOn: false,
+        rooftopBeaconsOn: false,
+        landmarkLightsOn: false
+      };
+  }
+}
+
 export const TIMINGS = {
   early_morning: {
     id: 'early_morning',
@@ -56,11 +118,7 @@ export const TIMINGS = {
       bloomStrength: 0.72,
       bloomThreshold: 0.68,
       bloomRadius: 0.55,
-      headlightsOn: true,
-      streetlightsOn: true,
       streetlightColor: '#ffad52',
-      windowGlow: 0.32,
-      windowDensity: 0.16,
       hillTint: '#243038',
       buildingTint: '#464d63'
     },
@@ -122,11 +180,7 @@ export const TIMINGS = {
       bloomStrength: 0.22,
       bloomThreshold: 0.92,
       bloomRadius: 0.35,
-      headlightsOn: false,
-      streetlightsOn: false,
       streetlightColor: '#ffcf88',
-      windowGlow: 0.0,
-      windowDensity: 0.0,
       hillTint: '#5d7c54',
       buildingTint: '#ebe2d5'
     },
@@ -188,11 +242,7 @@ export const TIMINGS = {
       bloomStrength: 0.24,
       bloomThreshold: 0.94,
       bloomRadius: 0.35,
-      headlightsOn: false,
-      streetlightsOn: false,
       streetlightColor: '#ffcf88',
-      windowGlow: 0.0,
-      windowDensity: 0.0,
       hillTint: '#6c804e',
       buildingTint: '#f2e8d9'
     },
@@ -251,14 +301,10 @@ export const TIMINGS = {
       ambientColor: '#9c7166',
       ambientIntensity: 0.28,
       exposure: 1.04,
-      bloomStrength: 0.48,
-      bloomThreshold: 0.78,
-      bloomRadius: 0.48,
-      headlightsOn: true,
-      streetlightsOn: true,
+      bloomStrength: 0.36,
+      bloomThreshold: 0.86,
+      bloomRadius: 0.42,
       streetlightColor: '#ffaa4a',
-      windowGlow: 0.38,
-      windowDensity: 0.24,
       hillTint: '#5e5e41',
       buildingTint: '#e7c6a9'
     },
@@ -327,11 +373,7 @@ export const TIMINGS = {
       bloomStrength: 0.76,
       bloomThreshold: 0.64,
       bloomRadius: 0.58,
-      headlightsOn: true,
-      streetlightsOn: true,
       streetlightColor: '#ff9e44',
-      windowGlow: 0.88,
-      windowDensity: 0.56,
       hillTint: '#2b293c',
       buildingTint: '#594e69'
     },
@@ -393,11 +435,7 @@ export const TIMINGS = {
       bloomStrength: 0.92,
       bloomThreshold: 0.56,
       bloomRadius: 0.65,
-      headlightsOn: true,
-      streetlightsOn: true,
       streetlightColor: '#ffa648',
-      windowGlow: 1.0,
-      windowDensity: 0.38,
       hillTint: '#141924',
       buildingTint: '#2b3246'
     },

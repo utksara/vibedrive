@@ -3,8 +3,9 @@
 // smooth sliding building/boundary collisions — ZERO automatic steering tweaks!
 
 import * as THREE from 'three';
-import { CAR_PAINTS, TIMINGS } from './config.js';
+import { CAR_PAINTS, getCityLightDistribution } from './config.js';
 import { WORLD_HALF_SIZE } from './map.js';
+import { testObb2D } from './traffic.js';
 
 function createHeadlightRoadTexture() {
   const canvas = document.createElement('canvas');
@@ -194,7 +195,7 @@ export class PlayerCar {
   }
 
   applyTiming(timingId) {
-    const on = TIMINGS[timingId].lights.headlightsOn;
+    const { headlightsOn: on } = getCityLightDistribution(timingId);
     const isNight = timingId === 'late_night';
     const isDark = isNight || timingId === 'early_morning' || timingId === 'dusk';
 
@@ -351,26 +352,38 @@ export class PlayerCar {
       this.speed *= 0.45;
     }
 
-    // Sliding collision against 10–24 floor Pune buildings (AABB vs car radius 1.7m)
-    const carR = 1.75;
+    // Exact OBB-vs-AABB collision against 10–24 floor Pune buildings (matches exact car footprint!)
+    const playerObb = {
+      x: nextX,
+      z: nextZ,
+      fx: fwdX,
+      fz: fwdZ,
+      halfW: 0.96,
+      halfL: 2.21,
+      boundR: 2.41
+    };
     for (let i = 0; i < map.buildingColliders.length; i++) {
       const b = map.buildingColliders[i];
-      if (
-        nextX + carR > b.minX &&
-        nextX - carR < b.maxX &&
-        nextZ + carR > b.minZ &&
-        nextZ - carR < b.maxZ
-      ) {
-        const penL = nextX + carR - b.minX;
-        const penR = b.maxX - (nextX - carR);
-        const penT = nextZ + carR - b.minZ;
-        const penB = b.maxZ - (nextZ - carR);
-        const minPen = Math.min(penL, penR, penT, penB);
-        if (minPen === penL) nextX = b.minX - carR;
-        else if (minPen === penR) nextX = b.maxX + carR;
-        else if (minPen === penT) nextZ = b.minZ - carR;
-        else nextZ = b.maxZ + carR;
-        this.speed *= 0.65;
+      const bHalfW = (b.maxX - b.minX) * 0.5;
+      const bHalfL = (b.maxZ - b.minZ) * 0.5;
+      const bx = (b.minX + b.maxX) * 0.5;
+      const bz = (b.minZ + b.maxZ) * 0.5;
+      const hit = testObb2D(playerObb, {
+        x: bx,
+        z: bz,
+        fx: 0,
+        fz: 1,
+        halfW: bHalfW,
+        halfL: bHalfL,
+        boundR: Math.hypot(bHalfW, bHalfL)
+      });
+      if (hit) {
+        nextX += hit.nx * hit.overlap;
+        nextZ += hit.nz * hit.overlap;
+        playerObb.x = nextX;
+        playerObb.z = nextZ;
+        const velIntoWall = (fwdX * hit.nx + fwdZ * hit.nz) * this.speed;
+        if (velIntoWall < 0) this.speed *= 0.65;
       }
     }
 
@@ -454,15 +467,17 @@ export class PlayerCar {
         .addScaledVector(fwd, 36)
         .add(new THREE.Vector3(0, 7.2, 0));
     } else if (mode === 2) {
-      // Bonnet / Hood view
+      // Bonnet / Hood view — rigidly mounted on the car ahead of the windshield (zero speed-lag clipping into cabin!)
+      const up = this.smoothNormal.clone();
+      const trueFwd = fwd.clone().addScaledVector(up, -fwd.dot(up)).normalize();
       desiredPos = carPos
         .clone()
-        .addScaledVector(fwd, 0.75)
-        .add(new THREE.Vector3(0, 1.5, 0));
-      desiredLook = carPos
+        .addScaledVector(trueFwd, 1.18)
+        .addScaledVector(up, 1.42);
+      desiredLook = desiredPos
         .clone()
-        .addScaledVector(fwd, 38)
-        .add(new THREE.Vector3(0, 3.6, 0));
+        .addScaledVector(trueFwd, 40)
+        .addScaledVector(up, 1.8);
     } else {
       // Scenic wide overview
       desiredPos = carPos
@@ -485,13 +500,14 @@ export class PlayerCar {
       desiredLook = desiredPos.clone().add(toLook);
     }
 
-    if (!this.cameraInitialized) {
+    if (!this.cameraInitialized || mode === 2) {
+      // Bonnet view is rigidly attached to the vehicle so it never lags backward into the cabin at high speed
       this.camPos.copy(desiredPos);
       this.camLook.copy(desiredLook);
       this.cameraInitialized = true;
     } else {
-      const posSmooth = mode === 2 ? 24 : 6.2;
-      const lookSmooth = mode === 2 ? 24 : 8.5;
+      const posSmooth = 6.2;
+      const lookSmooth = 8.5;
       this.camPos.lerp(desiredPos, 1 - Math.exp(-posSmooth * dt));
       this.camLook.lerp(desiredLook, 1 - Math.exp(-lookSmooth * dt));
     }

@@ -4,6 +4,7 @@ node_modules/
 # Production build & packaged binaries (rebuild via npm run build / package:win / package:linux)
 dist/
 bin/
+assets/tree_refs/
 
 # User-supplied local copyrighted music files (keep README.txt tracked)
 music/*.mp3
