@@ -24,7 +24,7 @@ body {
   overflow: hidden;
   background: #070b17;
   color: var(--text-main);
-  font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  font-family: 'Inter', 'Noto Sans Devanagari', 'Nirmala UI', 'FreeSans', 'Segoe UI', system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -701,6 +701,71 @@ body {
   gap: 8px;
 }
 
+.gear-pill {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  align-self: center;
+  white-space: nowrap;
+}
+
+.gear-pill.reversing {
+  border-color: #ff6b6b;
+  color: #ff9c9c;
+  background: rgba(255, 82, 82, 0.18);
+}
+
+/* Automatic Rear-View Reverse Camera Overlay */
+.reverse-cam-overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 12;
+}
+
+.reverse-badge {
+  position: absolute;
+  top: 22px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 16px;
+  border-radius: 999px;
+  background: rgba(24, 10, 14, 0.72);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 107, 107, 0.55);
+  color: #ffd8d8;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.4);
+}
+
+.reverse-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ff5c5c;
+  box-shadow: 0 0 10px #ff5c5c;
+}
+
+.reverse-guides {
+  position: absolute;
+  bottom: 116px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(560px, 52vw);
+  height: 190px;
+  opacity: 0.82;
+}
+
 .compass-pill {
   font-size: 11px;
   font-weight: 700;
@@ -807,7 +872,76 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-wrap: wrap;
   gap: 12px;
+}
+
+.btn-explore {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 12px 22px;
+  border-radius: 14px;
+  background: rgba(111, 255, 233, 0.14);
+  border: 1px solid rgba(111, 255, 233, 0.52);
+  color: #e6fffb;
+  font-size: 14.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.16s ease, background 0.16s ease;
+}
+
+.btn-explore:hover {
+  transform: translateY(-1px);
+  background: rgba(111, 255, 233, 0.24);
+}
+
+/* First-Person Walking Prompt */
+.walk-bottom-prompt {
+  position: absolute;
+  bottom: 22px;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.walk-prompt-card {
+  padding: 12px 22px;
+  text-align: center;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.walk-prompt-card.near {
+  border-color: #6fffe9;
+  box-shadow: 0 0 26px rgba(111, 255, 233, 0.25);
+}
+
+.walk-prompt-main {
+  font-size: 14px;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.walk-prompt-card.near .walk-prompt-main {
+  color: #8bfef0;
+}
+
+.walk-prompt-main kbd {
+  display: inline-block;
+  padding: 2px 7px;
+  margin: 0 2px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.walk-prompt-sub {
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--text-muted);
 }
 
 .toast {

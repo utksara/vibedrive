@@ -8,3 +8,351 @@ trees:
   Banyan (Ficus benghalensis) — Broad-canopied keystone fig across villages and sacred groves.
   Behada (Terminalia bellirica) — Large deciduous canopy tree in ghat and foothill forests.
   Cluster Fig / Umbar (Ficus racemosa) — Moist-site fig common along streams and ravines.
+
+buildings:
+  floor_height_residential_m: 3.5
+  floor_height_commercial_m: 4.2
+  ground_stilt_height_m: 4.6
+  min_floors_residential: 10
+  max_floors_residential: 24
+  min_floors_commercial: 10
+  max_floors_commercial: 22
+  distribution:
+    residential: 0.68
+    commercial: 0.32
+  residential_balconies:
+    enabled: true
+    depth_m: 1.55
+    railing_height_m: 1.12
+  ground_parking_pillars:
+    enabled: true
+    pillar_spacing_m: 5.8
+    pillar_size_m: 0.75
+
+car:
+  gears:
+    1: 20
+    2: 40
+    3: 60
+    4: 80
+    5: 120
+  shift_controls: Shift + ArrowUp / ArrowDown
+
+places:
+  - id: home
+    name: Home · Sahyadri Heights
+    marathi_name: घर · सह्याद्री हाईट्स
+    subtitle: Pune Residence
+  - id: hilltop_restaurant
+    name: Hilltop Restaurant
+    marathi_name: डोंगरमाथा उपाहारगृह
+    subtitle: Sahyadri Terrace · Edge of City
+  - id: waterfall
+    name: Sahyadri Waterfall
+    marathi_name: सह्याद्री धबधबा
+    subtitle: Mulshi–Tamhini Ghat Outskirts
+  - id: cafe_nearby
+    name: Banyan Courtyard Cafe
+    marathi_name: वड अंगण कॅफे
+    subtitle: Green Neighborhood · Nearby
+  - id: cafe_opposite
+    name: Glasshouse Botanical Cafe
+    marathi_name: वनस्पती काचघर कॅफे
+    subtitle: Green Neighborhood · Opposite Side
+  - id: local_hill
+    name: Local Hill City View
+    marathi_name: वेताळ टेकडी शहर दृश्य
+    subtitle: Vetal Tekdi Overlook · Middle of City
+
+roundabouts:
+  - id: j_south
+    chowk_name: Chhatrapati Shivaji Maharaj Chowk
+    marathi_name: छत्रपती शिवाजी महाराज चौक
+    historical_figure: Chhatrapati Shivaji Maharaj
+    era: 1630–1680
+    description: Founder of the Maratha Empire and architect of Hindavi Swarajya.
+    image: public/roundabouts/chhatrapati_shivaji_maharaj.jpg
+  - id: j_west_south
+    chowk_name: Chhatrapati Sambhaji Maharaj Chowk
+    marathi_name: छत्रपती संभाजी महाराज चौक
+    historical_figure: Chhatrapati Sambhaji Maharaj
+    era: 1657–1689
+    description: Second Chhatrapati of the Maratha Empire, scholar-warrior and defender of Swarajya.
+    image: public/roundabouts/chhatrapati_sambhaji_maharaj.jpg
+  - id: j_west_mid
+    chowk_name: Lokmanya Tilak Chowk
+    marathi_name: लोकमान्य टिळक चौक
+    historical_figure: Lokmanya Bal Gangadhar Tilak
+    era: 1856–1920
+    description: Pune nationalist leader, scholar, and pioneer of Indian Swaraj.
+    image: public/roundabouts/lokmanya_tilak.jpg
+  - id: j_nw
+    chowk_name: Rajmata Jijau Chowk
+    marathi_name: राजमाता जिजाऊ चौक
+    historical_figure: Rajmata Jijabai Bhosale
+    era: 1598–1674
+    description: Visionary stateswoman, mother, and mentor of Chhatrapati Shivaji Maharaj.
+    image: public/roundabouts/rajmata_jijau.jpg
+  - id: j_north
+    chowk_name: Dr. Babasaheb Ambedkar Chowk
+    marathi_name: डॉ. बाबासाहेब आंबेडकर चौक
+    historical_figure: Dr. B. R. Ambedkar
+    era: 1891–1956
+    description: Jurist, economist, social reformer, and chief architect of the Constitution of India.
+    image: public/roundabouts/dr_babasaheb_ambedkar.jpg
+  - id: j_east_mid
+    chowk_name: Krantijyoti Savitribai Phule Chowk
+    marathi_name: क्रांतीज्योती सावित्रीबाई फुले चौक
+    historical_figure: Savitribai Phule
+    era: 1831–1897
+    description: Pioneer of women's education in Pune, poet, and trailblazing social reformer.
+    image: public/roundabouts/savitribai_phule.jpg
+  - id: j_east_north
+    chowk_name: Mahatma Jyotirao Phule Chowk
+    marathi_name: महात्मा जोतीराव फुले चौक
+    historical_figure: Mahatma Jyotirao Phule
+    era: 1827–1890
+    description: Social thinker, writer, and founder of Satyashodhak Samaj in Pune.
+    image: public/roundabouts/mahatma_jyotirao_phule.jpg
+  - id: j_tekdi_west
+    chowk_name: Shrimant Bajirao Peshwa I Chowk
+    marathi_name: श्रीमंत बाजीराव पेशवे चौक
+    historical_figure: Peshwa Bajirao I
+    era: 1700–1740
+    description: Undefeated Maratha general and statesman who made Pune the seat of the Maratha Empire.
+    image: public/roundabouts/peshwa_bajirao_i.jpg
+  - id: j_tekdi_east
+    chowk_name: Sant Tukaram Maharaj Chowk
+    marathi_name: संत तुकाराम महाराज चौक
+    historical_figure: Sant Tukaram Maharaj
+    era: 1608–1650
+    description: Revered Warkari poet-saint of Dehu near Pune whose Abhangas echo across Maharashtra.
+    image: public/roundabouts/sant_tukaram_maharaj.jpg
+
+roads:
+  - id: e_home_south
+    name: Sahyadri Heights Avenue
+    from: home
+    to: j_south
+    roundabouts: [j_south]
+  - id: e_home_se
+    name: Prabhat Garden Lane
+    from: home
+    to: j_se
+    roundabouts: []
+  - id: e_home_sw
+    name: Sinhagad Foothill Marg
+    from: home
+    to: j_sw
+    roundabouts: []
+  - id: e_se_cafe1
+    name: Bhandarkar Canopy Road
+    from: j_se
+    to: cafe_nearby
+    roundabouts: []
+  - id: e_south_cafe1
+    name: Law College Green Road
+    from: j_south
+    to: cafe_nearby
+    roundabouts: [j_south]
+  - id: e_south_ws
+    name: Swarajya Boulevard
+    from: j_south
+    to: j_west_south
+    roundabouts: [j_south, j_west_south]
+  - id: e_sw_ws
+    name: Paud Bypass Road
+    from: j_sw
+    to: j_west_south
+    roundabouts: [j_west_south]
+  - id: e_ws_wm
+    name: Baner–Pashan Ridge Boulevard
+    from: j_west_south
+    to: j_west_mid
+    roundabouts: [j_west_south, j_west_mid]
+  - id: e_wm_nw
+    name: Bavdhan–Sus Skyline Marg
+    from: j_west_mid
+    to: j_nw
+    roundabouts: [j_west_mid, j_nw]
+  - id: e_ws_tw
+    name: Senapati Bapat Hill Link
+    from: j_west_south
+    to: j_tekdi_west
+    roundabouts: [j_west_south, j_tekdi_west]
+  - id: e_south_tw
+    name: Karve–Tekdi Avenue
+    from: j_south
+    to: j_tekdi_west
+    roundabouts: [j_south, j_tekdi_west]
+  - id: e_tw_hill
+    name: Vetal Tekdi West Ascent
+    from: j_tekdi_west
+    to: local_hill
+    roundabouts: [j_tekdi_west]
+  - id: e_hill_te
+    name: Vetal Tekdi East Overlook Road
+    from: local_hill
+    to: j_tekdi_east
+    roundabouts: [j_tekdi_east]
+  - id: e_te_em
+    name: Jangli Maharaj Skyline Road
+    from: j_tekdi_east
+    to: j_east_mid
+    roundabouts: [j_tekdi_east, j_east_mid]
+  - id: e_te_north
+    name: Ganeshkhind University Road
+    from: j_tekdi_east
+    to: j_north
+    roundabouts: [j_tekdi_east, j_north]
+  - id: e_cafe1_em
+    name: Fergusson College Avenue
+    from: cafe_nearby
+    to: j_east_mid
+    roundabouts: [j_east_mid]
+  - id: e_em_en
+    name: Koregaon–Kalyani Skyline Boulevard
+    from: j_east_mid
+    to: j_east_north
+    roundabouts: [j_east_mid, j_east_north]
+  - id: e_en_cafe2
+    name: Botanical Garden North Lane
+    from: j_east_north
+    to: cafe_opposite
+    roundabouts: [j_east_north]
+  - id: e_nw_north
+    name: Aundh–Wakad Ring Road
+    from: j_nw
+    to: j_north
+    roundabouts: [j_nw, j_north]
+  - id: e_north_en
+    name: Shivajinagar–Nagar Ring Boulevard
+    from: j_north
+    to: j_east_north
+    roundabouts: [j_north, j_east_north]
+  - id: e_north_cafe2
+    name: Khadki Riverside Canopy Road
+    from: j_north
+    to: cafe_opposite
+    roundabouts: [j_north]
+  - id: e_wm_hilltop
+    name: Bavdhan Ridge Terrace Climb
+    from: j_west_mid
+    to: hilltop_restaurant
+    roundabouts: [j_west_mid]
+  - id: e_hilltop_nw
+    name: Pashan Ridge Scenic Loop
+    from: hilltop_restaurant
+    to: j_nw
+    roundabouts: [j_nw]
+  - id: e_nw_ghat
+    name: Mulshi Foothill Ghat Road
+    from: j_nw
+    to: j_ghat_mid
+    roundabouts: [j_nw]
+  - id: e_ghat_wf
+    name: Tamhini Waterfall Cascade Ghat
+    from: j_ghat_mid
+    to: waterfall
+    roundabouts: []
+  # === THREE CITY HIGHWAYS (6-LANE EXPRESSWAYS) ===
+  - id: hw_south_e_se
+    name: South Bypass Highway (NH-65 · East)
+    marathi_name: दक्षिण बाह्यवळण महामार्ग
+    from: hw_se
+    to: hw_south_e
+    roundabouts: []
+  - id: hw_south_w_seg
+    name: South Bypass Highway (NH-65 · East–West)
+    marathi_name: दक्षिण बाह्यवळण महामार्ग
+    from: hw_south_e
+    to: hw_sw
+    roundabouts: []
+  - id: e_jse_hws
+    name: South Highway East Link Ramp
+    from: j_se
+    to: hw_south_e
+    roundabouts: []
+  - id: hw_west_sw_tip
+    name: West Edge Expressway (NH-48 · South-West)
+    marathi_name: पश्चिम किनारा महामार्ग
+    from: hw_sw
+    to: hw_sw_tip
+    roundabouts: []
+  - id: hw_west_s_sw
+    name: West Edge Expressway (NH-48 · South-West)
+    marathi_name: पश्चिम किनारा महामार्ग
+    from: hw_w_south
+    to: hw_sw
+    roundabouts: []
+  - id: hw_west_m_s
+    name: West Edge Expressway (NH-48 · North)
+    marathi_name: पश्चिम किनारा महामार्ग
+    from: hw_w_mid
+    to: hw_w_south
+    roundabouts: []
+  - id: hw_west_n_m
+    name: West Edge Expressway (NH-48 · North)
+    marathi_name: पश्चिम किनारा महामार्ग
+    from: hw_w_north
+    to: hw_w_mid
+    roundabouts: []
+  - id: e_ws_hwws
+    name: West Expressway Interchange Link
+    from: j_west_south
+    to: hw_w_south
+    roundabouts: [j_west_south]
+  - id: hw_east_se_tip
+    name: East Edge Expressway (NH-753F · South)
+    marathi_name: पूर्व किनारा महामार्ग
+    from: hw_se
+    to: hw_se_tip
+    roundabouts: []
+  - id: hw_east_m_se
+    name: East Edge Expressway (NH-753F · South)
+    marathi_name: पूर्व किनारा महामार्ग
+    from: hw_e_mid
+    to: hw_se
+    roundabouts: []
+  - id: hw_east_ne_m
+    name: East Edge Expressway (NH-753F · North-East)
+    marathi_name: पूर्व किनारा महामार्ग
+    from: hw_e_mid
+    to: hw_e_ne
+    roundabouts: []
+  - id: hw_east_ne_tip
+    name: East Edge Expressway (NH-753F · North-East)
+    marathi_name: पूर्व किनारा महामार्ग
+    from: hw_e_ne
+    to: hw_ne_tip
+    roundabouts: []
+  - id: e_em_hwem
+    name: East Expressway Central Link
+    from: j_east_mid
+    to: hw_e_mid
+    roundabouts: [j_east_mid]
+  - id: e_en_hwen
+    name: East Expressway North-East Link
+    from: j_east_north
+    to: hw_e_ne
+    roundabouts: [j_east_north]
+
+highways:
+  - id: south_highway
+    name: South Bypass Highway (NH-65)
+    marathi_name: दक्षिण बाह्यवळण महामार्ग
+    direction: East to West (South of City)
+    lanes: 6
+    width_m: 24
+  - id: west_edge_highway
+    name: West Edge Expressway (NH-48)
+    marathi_name: पश्चिम किनारा महामार्ग
+    direction: North and South-West (West Edge of City)
+    lanes: 6
+    width_m: 24
+  - id: east_edge_highway
+    name: East Edge Expressway (NH-753F)
+    marathi_name: पूर्व किनारा महामार्ग
+    direction: North-East and South (East Edge of City)
+    lanes: 6
+    width_m: 24

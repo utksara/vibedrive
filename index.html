@@ -31,13 +31,8 @@
         </header>
 
         <section class="menu-section">
-          <div class="section-label">1 · CHOOSE TIMING &amp; SKY AESTHETIC</div>
+          <div class="section-label">CHOOSE TIMING &amp; SKY AESTHETIC · DRIVE FREELY &amp; STOP AT ANY PUNE DESTINATION</div>
           <div id="timing-grid" class="timing-grid"></div>
-        </section>
-
-        <section class="menu-section">
-          <div class="section-label">2 · CHOOSE DESTINATION ON STATIC PUNE MAP</div>
-          <div id="destination-grid" class="destination-grid"></div>
         </section>
 
         <footer class="menu-footer">
@@ -58,7 +53,7 @@
             <div id="menu-music-summary" class="summary-sub">Playlist: Dusk Chillsynth</div>
           </div>
           <button id="btn-start-drive" class="btn-primary">
-            Start Drive <span class="btn-sub">Task 1/2 · To Destination</span>
+            Start Drive <span class="btn-sub">Free Drive · Stop at any spot</span>
           </button>
         </footer>
       </div>
@@ -78,11 +73,11 @@
       <div class="hud-top-left">
         <div class="glass-card task-card">
           <div class="task-row">
-            <span id="hud-task-badge" class="task-badge">TASK 1 / 2</span>
-            <span id="hud-distance" class="hud-distance">1.65 km via GPS</span>
+            <span id="hud-task-badge" class="task-badge">FREE DRIVE</span>
+            <span id="hud-distance" class="hud-distance">Stop at any spot</span>
           </div>
-          <div id="hud-route-title" class="route-title">Home → Hilltop Restaurant</div>
-          <div class="progress-track">
+          <div id="hud-route-title" class="route-title">Pune Open World · Drive Anywhere</div>
+          <div id="hud-progress-track" class="progress-track">
             <div id="hud-progress-fill" class="progress-fill"></div>
           </div>
           <div class="meta-row">
@@ -143,51 +138,114 @@
       <div class="hud-bottom-right">
         <div class="glass-card speed-card">
           <div class="speed-readout">
+            <span id="hud-gear" class="gear-pill" title="Shift + ↑ / ↓ to change gear">G1 · 20</span>
             <span id="hud-compass" class="compass-pill">N</span>
             <span id="hud-speed">0</span>
             <span class="speed-unit">km/h</span>
           </div>
-          <div class="controls-hint">WASD Free 3D Steer &amp; U-Turn · Space Brake · Drag Sky · C Cam · G GPS</div>
+          <div class="controls-hint">WASD Steer · Shift+↑↓ Gear · Space Brake · Enter Exit</div>
         </div>
+      </div>
+
+      <!-- Automatic Rear-View Reverse Camera Badge & Parking Guide Lines (shown only when reversing!) -->
+      <div id="reverse-cam-overlay" class="reverse-cam-overlay hidden">
+        <div class="reverse-badge">
+          <span class="reverse-dot"></span>
+          <span>REAR VIEW · REVERSE</span>
+        </div>
+        <svg id="reverse-guides-svg" class="reverse-guides hidden" viewBox="0 0 600 240" preserveAspectRatio="none">
+          <!-- Far green guide zone -->
+          <path d="M160,30 L125,110 M440,30 L475,110 M160,30 L440,30" stroke="rgba(96,245,168,0.68)" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+          <!-- Mid amber guide zone -->
+          <path d="M125,110 L90,175 M475,110 L510,175 M125,110 L475,110" stroke="rgba(255,198,86,0.78)" stroke-width="4" fill="none" stroke-linecap="round"/>
+          <!-- Near red bumper safety zone -->
+          <path d="M90,175 L58,230 M510,175 L542,230 M90,175 L510,175" stroke="rgba(255,92,92,0.88)" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+        </svg>
       </div>
     </div>
 
     <div id="hud-hidden-hint" class="hidden-hint hidden">Press H to show full HUD</div>
 
-    <!-- ARRIVED AT DESTINATION OVERLAY (Task 1 Complete -> Prompt Task 2: Drive Home) -->
-    <div id="arrival-overlay" class="overlay modal-bottom hidden">
-      <div class="arrival-card glass-card">
-        <div class="eyebrow">TASK 1 OF 2 COMPLETE</div>
-        <h2 id="arrival-title" class="arrival-title">Arrived at Hilltop Restaurant</h2>
-        <p id="arrival-desc" class="arrival-desc">
-          Take a moment to enjoy the colors of Pune. Ready to navigate back home?
-        </p>
-
-        <div class="return-timing-row">
-          <span class="return-timing-label">Drive Home Timing:</span>
-          <div id="return-timing-pills" class="return-timing-pills"></div>
+    <!-- FIRST-PERSON WALKING / EXPLORATION HUD -->
+    <div id="walk-hud" class="hud hidden">
+      <div class="hud-top-left">
+        <div class="glass-card task-card">
+          <div class="task-row">
+            <span id="walk-pov-badge" class="task-badge">ON FOOT · 3RD PERSON</span>
+            <span id="walk-car-dist" class="hud-distance">2 m from car</span>
+          </div>
+          <div id="walk-location-title" class="route-title">Exploring Hilltop Restaurant</div>
+          <div class="meta-row">
+            <span id="walk-astro" class="meta-item">Pune · 18:30 IST</span>
+            <span class="meta-sep">•</span>
+            <span id="walk-compass" class="meta-item">Facing N</span>
+          </div>
         </div>
+      </div>
 
-        <div class="arrival-actions">
-          <button id="btn-drive-home" class="btn-primary">
-            Drive Home <span class="btn-sub">Task 2/2 · Navigate Back to Home</span>
-          </button>
-          <button id="btn-arrival-menu" class="btn-secondary">Open Menu</button>
+      <div class="hud-top-right">
+        <button id="btn-walk-pov" class="hud-chip" title="Toggle 3rd-Person / 1st-Person Human POV (C)">
+          POV: 3rd Person
+        </button>
+        <button id="btn-walk-enter-car" class="hud-chip active" title="Get back in car (Enter when near)">
+          Enter Car (Enter)
+        </button>
+        <button id="btn-walk-menu" class="hud-chip" title="Trip Menu">Menu</button>
+      </div>
+
+      <div class="walk-bottom-prompt">
+        <div id="walk-prompt-pill" class="glass-card walk-prompt-card near">
+          <div id="walk-prompt-main" class="walk-prompt-main">
+            Press <kbd>Enter</kbd> to get back in car &amp; drive home
+          </div>
+          <div class="walk-prompt-sub">
+            WASD Walk · Space Jump / Climb · Shift Jog · Click/Drag Mouse or Q/E Look · C Switch POV
+          </div>
         </div>
       </div>
     </div>
 
-    <!-- WELCOME HOME OVERLAY (Task 2 Complete) -->
+    <!-- ARRIVED AT DESTINATION OVERLAY (Step Out & Explore, Keep Driving, or Drive Home) -->
+    <div id="arrival-overlay" class="overlay modal-bottom hidden">
+      <div class="arrival-card glass-card">
+        <div class="eyebrow">DESTINATION REACHED</div>
+        <h2 id="arrival-title" class="arrival-title">Arrived at Hilltop Restaurant</h2>
+        <p id="arrival-desc" class="arrival-desc">
+          Take a moment to enjoy the colors of Pune. Press Enter to step out and explore on foot, keep cruising, or head back home.
+        </p>
+
+        <div class="return-timing-row">
+          <span class="return-timing-label">Change Sky Timing:</span>
+          <div id="return-timing-pills" class="return-timing-pills"></div>
+        </div>
+
+        <div class="arrival-actions">
+          <button id="btn-step-out" class="btn-explore">
+            Step Out &amp; Explore <span class="btn-sub">Press Enter · Walk Around</span>
+          </button>
+          <button id="btn-drive-home" class="btn-primary">
+            Drive Home <span class="btn-sub">Set GPS · Return to Pune Home</span>
+          </button>
+          <button id="btn-keep-driving" class="btn-secondary">Keep Driving</button>
+          <button id="btn-arrival-menu" class="btn-secondary">Menu</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- WELCOME HOME OVERLAY -->
     <div id="home-overlay" class="overlay modal-bottom hidden">
       <div class="arrival-card glass-card">
-        <div class="eyebrow">BOTH TASKS COMPLETE</div>
+        <div class="eyebrow">BACK HOME IN PUNE</div>
         <h2 class="arrival-title">Welcome Home</h2>
         <p id="home-summary" class="arrival-desc">
-          Round trip complete.
+          Scenic Pune drive complete.
         </p>
         <div class="arrival-actions">
-          <button id="btn-new-drive" class="btn-primary">Plan Another Drive</button>
-          <button id="btn-drive-again" class="btn-secondary">Drive Route Again</button>
+          <button id="btn-step-out-home" class="btn-explore">
+            Step Out &amp; Explore <span class="btn-sub">Press Enter · Walk Around</span>
+          </button>
+          <button id="btn-keep-driving-home" class="btn-primary">Keep Driving</button>
+          <button id="btn-new-drive" class="btn-secondary">Change Time / Menu</button>
         </div>
       </div>
     </div>

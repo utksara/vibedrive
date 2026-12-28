@@ -8,11 +8,11 @@ export class StaticPuneMinimap {
     this.map = map;
     this.onSelectLandmark = onSelectLandmark;
 
-    // Static North-Up bounding box covering all 6 permanent Pune landmarks comfortably
-    this.minX = -1120;
-    this.maxX = 720;
-    this.minZ = -1120;
-    this.maxZ = 820;
+    // Static North-Up bounding box covering all 6 Pune landmarks AND all 3 surrounding highways!
+    this.minX = -1260;
+    this.maxX = 1220;
+    this.minZ = -1200;
+    this.maxZ = 1140;
 
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.width = 236;
@@ -61,7 +61,7 @@ export class StaticPuneMinimap {
     });
   }
 
-  render({ player, routePoints, activeTargetId, trafficVehicles, elapsed, accentColor = '#6fffe9' }) {
+  render({ player, walker = null, isWalking = false, routePoints, activeTargetId, trafficVehicles, elapsed, accentColor = '#6fffe9' }) {
     const ctx = this.ctx;
     ctx.save();
     ctx.scale(this.dpr, this.dpr);
@@ -111,7 +111,7 @@ export class StaticPuneMinimap {
       ctx.fill();
     }
 
-    // 3. Static Pune Road Network
+    // 3. Static Pune Road Network + 3 Golden 6-Lane Highways + Chauraha Roundabout Rings
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     for (const edge of this.map.edges) {
@@ -121,9 +121,31 @@ export class StaticPuneMinimap {
         if (idx === 0) ctx.moveTo(p.x, p.y);
         else ctx.lineTo(p.x, p.y);
       });
-      ctx.strokeStyle = 'rgba(175, 188, 212, 0.32)';
-      ctx.lineWidth = edge.width >= 17 ? 3.8 : 2.6;
-      ctx.stroke();
+      if (edge.style === 'highway') {
+        ctx.strokeStyle = 'rgba(244, 186, 86, 0.72)';
+        ctx.lineWidth = 4.6;
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(255, 232, 168, 0.45)';
+        ctx.lineWidth = 1.1;
+        ctx.stroke();
+      } else {
+        ctx.strokeStyle = 'rgba(175, 188, 212, 0.34)';
+        ctx.lineWidth = edge.width >= 17 ? 3.2 : 2.2;
+        ctx.stroke();
+      }
+    }
+    if (this.map.roundabouts) {
+      for (const rb of this.map.roundabouts) {
+        const rp = this.worldToMap(rb.x, rb.z);
+        ctx.beginPath();
+        ctx.arc(rp.x, rp.y, 3.6, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(175, 188, 212, 0.38)';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(rp.x, rp.y, 1.6, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(42, 74, 52, 0.95)';
+        ctx.fill();
+      }
     }
 
     // 4. Live Dynamic GPS Navigation Route Line
@@ -183,36 +205,71 @@ export class StaticPuneMinimap {
       const labelX = Math.max(28, Math.min(this.width - 28, p.x));
       ctx.fillStyle = isActive ? '#ffffff' : 'rgba(225, 234, 248, 0.8)';
       ctx.fillText(lm.label, labelX, labelY);
+
+      // Tiny blue 'P' parking icon at each landmark's dedicated parking lot
+      const lot = this.map.parkingLotById?.[lm.id];
+      if (lot) {
+        const lp = this.worldToMap(lot.x, lot.z);
+        ctx.fillStyle = '#1565c0';
+        ctx.fillRect(lp.x - 3.2, lp.y - 3.2, 6.4, 6.4);
+        ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+        ctx.lineWidth = 0.8;
+        ctx.strokeRect(lp.x - 3.2, lp.y - 3.2, 6.4, 6.4);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '700 5.5px Inter, system-ui, sans-serif';
+        ctx.fillText('P', lp.x, lp.y + 2.0);
+        ctx.font = '600 8.5px Inter, system-ui, sans-serif';
+      }
     }
 
-    // 7. Player Car Directional Chevron (rotates freely 360° with real car heading!)
-    if (player) {
-      const cp = this.worldToMap(player.pos.x, player.pos.z);
-      // Forward vector = (sin(yaw), cos(yaw)) in (x, z). On 2D map, +X right, +Z down.
-      // Canvas rotation angle from +X axis: atan2(cos(yaw), sin(yaw))
-      const headingCanvasAngle = Math.atan2(Math.cos(player.yaw), Math.sin(player.yaw));
+    // 7. Parked Car Marker (when walking) + Active Player Arrow (car or first-person walker)
+    if (isWalking && player) {
+      // Draw parked car badge clearly so player can always walk back to it!
+      const carP = this.worldToMap(player.pos.x, player.pos.z);
+      const pulseR = 6.5 + Math.sin(elapsed * 4.5) * 2.0;
+      ctx.beginPath();
+      ctx.arc(carP.x, carP.y, pulseR, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(242, 184, 102, 0.75)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = '#f2b866';
+      ctx.fillRect(carP.x - 3.5, carP.y - 3.5, 7, 7);
+      ctx.strokeStyle = '#090d18';
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(carP.x - 3.5, carP.y - 3.5, 7, 7);
+      ctx.fillStyle = '#ffd89b';
+      ctx.font = '700 8px Inter, system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('CAR', carP.x, carP.y - 7);
+    }
+
+    const activeActor = isWalking && walker ? walker : player;
+    if (activeActor) {
+      const cp = this.worldToMap(activeActor.pos.x, activeActor.pos.z);
+      const headingCanvasAngle = Math.atan2(Math.cos(activeActor.yaw), Math.sin(activeActor.yaw));
 
       ctx.save();
       ctx.translate(cp.x, cp.y);
       ctx.rotate(headingCanvasAngle);
 
-      // Soft headlight cone glow on map
+      // Soft vision/headlight cone glow on map
       ctx.beginPath();
       ctx.moveTo(0, 0);
       ctx.lineTo(14, -6);
       ctx.lineTo(14, 6);
       ctx.closePath();
-      ctx.fillStyle = 'rgba(255, 242, 200, 0.22)';
+      ctx.fillStyle = isWalking ? 'rgba(111, 255, 233, 0.28)' : 'rgba(255, 242, 200, 0.22)';
       ctx.fill();
 
-      // Crisp directional car arrow
+      // Crisp directional arrow
       ctx.beginPath();
       ctx.moveTo(7.5, 0);
       ctx.lineTo(-5.5, -5.0);
       ctx.lineTo(-3.0, 0);
       ctx.lineTo(-5.5, 5.0);
       ctx.closePath();
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = isWalking ? '#6fffe9' : '#ffffff';
       ctx.fill();
       ctx.strokeStyle = '#0b1020';
       ctx.lineWidth = 1.4;

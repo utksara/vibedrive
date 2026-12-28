@@ -385,6 +385,7 @@ export class NativePuneTreeSystem {
     const placementsBySlug = new Map(this.speciesList.map((s) => [s.slug, []]));
     const bySlug = new Map(this.speciesList.map((s) => [s.slug, s]));
     const addPlacement = (slug, x, y, z, scaleMul, yaw) => {
+      if (map.isInsideParkingLot && map.isInsideParkingLot(x, z, null, 3.8)) return;
       const arr = placementsBySlug.get(slug);
       if (arr) arr.push({ x, y, z, scaleMul, yaw });
     };
@@ -401,7 +402,7 @@ export class NativePuneTreeSystem {
     }
     if (bySlug.has('bakul')) {
       addPlacement('bakul', home.x - 24, map.getHeightAt(home.x - 24, home.z + 8), home.z + 8, 1.05, 0.8);
-      addPlacement('bakul', cafe1.x + 34, map.getHeightAt(cafe1.x + 34, cafe1.z + 10), cafe1.z + 10, 1.0, 1.2);
+      addPlacement('bakul', cafe1.x + 42, map.getHeightAt(cafe1.x + 42, cafe1.z + 14), cafe1.z + 14, 1.0, 1.2);
     }
     if (bySlug.has('bahava_golden_shower')) {
       addPlacement('bahava_golden_shower', cafe1.x + 8, map.getHeightAt(cafe1.x + 8, cafe1.z + 24), cafe1.z + 24, 1.1, 0.6);

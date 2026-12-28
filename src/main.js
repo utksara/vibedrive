@@ -16,14 +16,20 @@ import { TrafficSystem } from './traffic.js';
 import { VibeRadio } from './audio.js';
 import { VibeUI } from './ui.js';
 import { StaticPuneMinimap } from './minimap.js';
+import { FirstPersonWalker } from './walker.js';
 
 class VibeDriveGame {
   constructor() {
     this.canvas = document.getElementById('game-canvas');
-    this.mode = 'menu'; // 'menu' | 'driving' | 'arrived_destination' | 'arrived_home'
-    this.activeTask = 'to_destination'; // 'to_destination' | 'to_home'
+    this.mode = 'menu'; // 'menu' | 'driving' | 'arrived_destination' | 'arrived_home' | 'walking'
+    this.activeTask = 'free_drive'; // 'free_drive' | 'to_destination' | 'to_home'
+    this.walkOrigin = 'arrived_destination'; // 'arrived_destination' | 'arrived_home' | 'roadside'
+    this.walkLocationName = 'Pune';
     this.timingId = 'dusk';
-    this.destinationId = 'hilltop_restaurant';
+    this.gpsTargetId = null; // Optional GPS pin clicked on minimap (null = Free Drive!)
+    this.destinationId = null; // Most recently arrived or GPS-targeted destination
+    this.visitedDestinations = new Set();
+    this.lastDepartedSpotId = 'home';
     this.paintId = 'ivory';
     this.show3DGpsLine = true;
     this.initialRouteDist = 1500;
@@ -35,7 +41,13 @@ class VibeDriveGame {
       backward: false,
       left: false,
       right: false,
-      brake: false
+      brake: false,
+      jump: false,
+      strafeLeft: false,
+      strafeRight: false,
+      turnLeft: false,
+      turnRight: false,
+      sprint: false
     };
 
     this._initRenderer();
@@ -53,10 +65,16 @@ class VibeDriveGame {
       (landmarkId) => this.navigateToLandmarkOnMap(landmarkId)
     );
 
-    // Spawn player at Home facing North down the Pune boulevard
-    const home = this.map.nodes.home;
-    this.player.placeAt(home.x - 4.5, home.z - 16, Math.PI, this.map);
-    this.traffic.populate(this.map, this.timingId, this.destinationId);
+    // Spawn player neatly parked in Home's center open parking bay facing North through the Home gate!
+    const homeLot = this.map.parkingLotById.home;
+    const homeBay = homeLot ? homeLot.bays[2] : null;
+    if (homeBay) {
+      this.player.placeAt(homeBay.x, homeBay.z, homeBay.outwardYaw, this.map);
+    } else {
+      const home = this.map.nodes.home;
+      this.player.placeAt(home.x - 4.5, home.z - 16, Math.PI, this.map);
+    }
+    this.traffic.populate(this.map, this.timingId, null);
 
     this.applyTiming(this.timingId);
     this.ui.selectTiming(this.timingId);
@@ -68,20 +86,50 @@ class VibeDriveGame {
         if (TIMINGS[id]) this.ui.selectTiming(id);
       },
       setDestination: (id) => {
-        if (DESTINATIONS[id]) this.ui.selectDestination(id);
+        if (!id) {
+          this.gpsTargetId = null;
+          this.activeTask = 'free_drive';
+          this._recomputeGpsRoute(true);
+        } else if (DESTINATIONS[id] || id === 'home') {
+          this.navigateToLandmarkOnMap(id);
+        }
       },
-      startDrive: () => this.startDriveToDestination(),
+      startDrive: () => this.startDrive(),
       startDriveHome: () => this.startDriveHome(),
+      keepDriving: () => this.keepDriving(),
       openMenu: () => this.openMenu(),
       placeCar: (x, z, yaw, speed = 0) => {
         this.player.placeAt(x, z, yaw, this.map);
         this.player.speed = speed;
         this._recomputeGpsRoute(true);
       },
+      stepOutOfCar: () => this.stepOutOfCar(),
+      tryEnterCar: () => this.tryEnterCar(),
+      moveWalker: (x, z, yaw = null, y = null) => {
+        this.walker.animState = 'none';
+        this.walker.climbState = null;
+        this.walker.vy = 0;
+        this.walker.isGrounded = true;
+        this.walker.standingSurface = null;
+        this.walker._prevJumpDown = false;
+        const groundY = y !== null ? y : this.map.getDriveSurfaceHeight(x, z);
+        this.walker.pos.set(x, groundY, z);
+        if (yaw !== null) this.walker.yaw = yaw;
+        this.walker.cameraInitialized = false;
+      },
+      toggleWalkPov: () => {
+        this.walker.toggleViewMode();
+        this.ui.updateWalkPovLabel(this.walker.getViewModeLabel());
+      },
       setCameraMode: (idx) => {
         this.player.cameraModeIndex = idx % 4;
         this.player.cameraInitialized = false;
         this.ui.updateCameraLabel(this.player.getCameraModeName());
+      },
+      setLookOffset: (yaw, pitch, hold = false) => {
+        this.player.lookYawOffset = yaw;
+        this.player.lookPitchOffset = pitch;
+        this._holdDebugLook = hold;
       },
       setMusicMode: (m) => this.radio.setMusicMode(m).then((res) => this.ui.updateMusicMode(res)),
       toggleHud: (show) => this.ui.toggleHudVisibility(show),
@@ -90,20 +138,101 @@ class VibeDriveGame {
         speciesCount: this.world.treeSystem?.speciesList?.length || 0,
         counts: this.world.treeSystem?.speciesCounts || {}
       }),
+      getBuildingStats: () => ({
+        config: this.world.buildingSystem?.config || null,
+        counts: this.world.buildingSystem?.counts || {}
+      }),
+      getRoundaboutStats: () => ({
+        count: this.map.roundabouts?.length || 0,
+        roadCount: this.map.edges?.length || 0,
+        turnJunctionCount: this.map.turnJunctions?.length || 0,
+        turnJunctions: (this.map.turnJunctions || []).map((t) => ({
+          id: t.id,
+          x: t.x,
+          z: t.z,
+          turns: t.approaches.map((a) => a.turnDir)
+        })),
+        roundabouts: (this.map.roundabouts || []).map((r) => ({
+          id: r.id,
+          chowkName: r.chowkName,
+          marathiName: r.marathiName,
+          historicalFigure: r.historicalFigure,
+          imagePath: r.imagePath,
+          portraitLoaded: this.world.roundaboutPortraitLoaded[r.id] || false
+        })),
+        lightIntensity: this.world.roundaboutLightIntensity,
+        activePointLights: this.world.roundaboutLights.length
+      }),
+      shiftGearUp: () => this.player.shiftGearUp(),
+      shiftGearDown: () => this.player.shiftGearDown(),
+      setGear: (g) => this.player.setGear(g),
+      getCarGearStats: () => ({
+        gear: this.player.gear,
+        gearLabel: this.player.getGearLabel(),
+        maxKmh: this.player.getGearMaxKmh(),
+        speedKmh: this.player.getSpeedKmh(),
+        gearTable: this.player.carConfig.gears
+      }),
+      getParkingStats: () => ({
+        count: this.map.parkingLots?.length || 0,
+        lots: (this.map.parkingLots || []).map((l) => ({
+          id: l.id,
+          label: l.label,
+          x: l.x,
+          y: l.y,
+          z: l.z,
+          yaw: l.yaw,
+          totalBays: l.bays.length,
+          openBays: l.bays.filter((b) => !b.occupied).map((b) => ({ index: b.index, x: b.x, z: b.z, yaw: b.yaw }))
+        })),
+        carInLot: this.map.isInsideParkingLot(this.player.pos.x, this.player.pos.z, null, 1.0)?.id || null
+      }),
       getCityLightStats: () => ({
         ...this.world.lastCityLightStats,
         playerHeadlightsOn: this.player.headlightsOn,
         playerHeadlightIntensity: this.player.headlightSpot.intensity
       }),
+      getTrafficSnapshot: () =>
+        this.traffic.vehicles.map((v, idx) => ({
+          idx,
+          isTruck: v.isTruck,
+          x: v.pos.x,
+          y: v.pos.y,
+          z: v.pos.z,
+          fx: v.fwd.x,
+          fz: v.fwd.z,
+          speed: v.speed,
+          baseSpeed: v.baseSpeed,
+          isBraking: v.isBraking,
+          state: v.transition
+            ? v.transition.isRoundabout
+              ? 'roundabout'
+              : 'junction_turn'
+            : v.plannedNext
+              ? 'approaching'
+              : 'cruise',
+          edgeId: v.edge?.id || null
+        })),
       getState: () => ({
         mode: this.mode,
         activeTask: this.activeTask,
         timingId: this.timingId,
+        gpsTargetId: this.gpsTargetId,
         destinationId: this.destinationId,
+        visitedDestinations: Array.from(this.visitedDestinations),
+        walkLocationName: this.walkLocationName,
         carPos: { x: this.player.pos.x, y: this.player.pos.y, z: this.player.pos.z },
         carYaw: this.player.yaw,
         carSpeed: this.player.speed,
-        compass: this.player.getCompassLabel(),
+        walkerPos: { x: this.walker.pos.x, y: this.walker.pos.y, z: this.walker.pos.z },
+        walkerVy: this.walker.vy,
+        walkerGrounded: this.walker.isGrounded,
+        walkerClimbing: Boolean(this.walker.climbState),
+        walkerSurface: this.walker.standingSurface?.label || 'ground',
+        climbableSurfaceCount: this.map.climbableSurfaces?.length || 0,
+        walkerNearCar: this.walker.isNearCar(this.player),
+        walkerDistToCar: this.walker.distanceToCar(this.player),
+        compass: this.mode === 'walking' ? this.walker.getCompassLabel() : this.player.getCompassLabel(),
         routeDistMeters: this.activeRoute.distanceMeters,
         astro: this.astro
       })
@@ -134,7 +263,7 @@ class VibeDriveGame {
     this.camera = new THREE.PerspectiveCamera(
       62,
       window.innerWidth / window.innerHeight,
-      0.3,
+      0.12,
       3600
     );
 
@@ -169,6 +298,7 @@ class VibeDriveGame {
     this.sky = new StaticSkySystem(this.scene);
     this.world = new PuneWorld(this.scene);
     this.player = new PlayerCar(this.scene, this.paintId);
+    this.walker = new FirstPersonWalker(this.scene);
     this.traffic = new TrafficSystem(this.scene);
 
     this.radio = new VibeRadio();
@@ -178,22 +308,24 @@ class VibeDriveGame {
       onSelectTiming: (id) => {
         this.applyTiming(id);
         if (this.map) {
-          this.traffic.populate(this.map, this.timingId, this.destinationId);
-        }
-      },
-      onSelectDestination: (id) => {
-        this.destinationId = id;
-        if (this.map) {
-          this.traffic.populate(this.map, this.timingId, this.destinationId);
-          this._recomputeGpsRoute(true);
+          this.traffic.populate(this.map, this.timingId, this.gpsTargetId && this.gpsTargetId !== 'home' ? this.gpsTargetId : null);
         }
       },
       onSelectPaint: (id) => {
         this.paintId = id;
         this.player.setPaint(id);
       },
-      onStartDrive: () => this.startDriveToDestination(),
+      onStartDrive: () => this.startDrive(),
       onStartDriveHome: () => this.startDriveHome(),
+      onKeepDriving: () => this.keepDriving(),
+      onStepOut: () => this.stepOutOfCar(),
+      onTryEnterCar: () => this.tryEnterCar(),
+      onToggleWalkPov: () => {
+        this.walker.toggleViewMode();
+        const lbl = this.walker.getViewModeLabel();
+        this.ui.updateWalkPovLabel(lbl);
+        this.ui.showToast(`Walk POV: ${lbl}`);
+      },
       onOpenMenu: () => this.openMenu(),
       onCycleCamera: () => {
         const name = this.player.cycleCamera();
@@ -264,25 +396,74 @@ class VibeDriveGame {
   }
 
   _bindKeyboard() {
-    const setKey = (code, down) => {
-      if (code === 'KeyW' || code === 'ArrowUp') this.input.forward = down;
-      if (code === 'KeyS' || code === 'ArrowDown') this.input.backward = down;
-      if (code === 'KeyA' || code === 'ArrowLeft') this.input.left = down;
-      if (code === 'KeyD' || code === 'ArrowRight') this.input.right = down;
-      if (code === 'Space') this.input.brake = down;
+    this.keysDown = new Set();
+    const syncMovementInput = () => {
+      const k = this.keysDown;
+      this.input.forward = k.has('KeyW') || k.has('ArrowUp');
+      this.input.backward = k.has('KeyS') || k.has('ArrowDown');
+      this.input.left = k.has('KeyA') || k.has('ArrowLeft');
+      this.input.right = k.has('KeyD') || k.has('ArrowRight');
+      this.input.strafeLeft = k.has('KeyA');
+      this.input.strafeRight = k.has('KeyD');
+      this.input.turnLeft = k.has('KeyQ') || k.has('ArrowLeft');
+      this.input.turnRight = k.has('KeyE') || k.has('ArrowRight');
+      this.input.sprint = k.has('ShiftLeft') || k.has('ShiftRight');
+      this.input.brake = k.has('Space');
+      this.input.jump = k.has('Space');
     };
 
     window.addEventListener('keydown', (e) => {
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
         e.preventDefault();
       }
-      setKey(e.code, true);
+
+      // Simple 5-speed Gear System while driving: Shift + Up Arrow (shift up) / Shift + Down Arrow (shift down)!
+      // Handled before movement keys so Shift+Down never triggers brake & holding W stays uninterrupted.
+      if (this.mode === 'driving' && e.shiftKey && (e.code === 'ArrowUp' || e.code === 'ArrowDown')) {
+        if (!e.repeat) {
+          const res = e.code === 'ArrowUp' ? this.player.shiftGearUp() : this.player.shiftGearDown();
+          this.ui.showToast(
+            res.changed
+              ? `Gear ${res.gear} · Max ${res.maxKmh} km/h`
+              : `Gear ${res.gear} (${e.code === 'ArrowUp' ? 'Top' : 'Lowest'} · Max ${res.maxKmh} km/h)`
+          );
+        }
+        return;
+      }
+
+      this.keysDown.add(e.code);
+      syncMovementInput();
       if (e.repeat) return;
+
+      // Press Enter at any arrived destination, OR while stopped anywhere in Pune to step out on foot,
+      // or press Enter near the parked car to get back in and drive!
+      if (e.code === 'Enter' || e.code === 'NumpadEnter') {
+        if (this.mode === 'arrived_destination' || this.mode === 'arrived_home') {
+          e.preventDefault();
+          this.stepOutOfCar();
+          return;
+        }
+        if (this.mode === 'driving') {
+          e.preventDefault();
+          this.stepOutOfCar();
+          return;
+        }
+        if (this.mode === 'walking') {
+          e.preventDefault();
+          this.tryEnterCar();
+          return;
+        }
+      }
 
       if (e.code === 'KeyC' && this.mode === 'driving') {
         const name = this.player.cycleCamera();
         this.ui.updateCameraLabel(name);
         this.ui.showToast(`Camera: ${name}`);
+      } else if ((e.code === 'KeyC' || e.code === 'KeyV') && this.mode === 'walking') {
+        this.walker.toggleViewMode();
+        const lbl = this.walker.getViewModeLabel();
+        this.ui.updateWalkPovLabel(lbl);
+        this.ui.showToast(`Walk POV: ${lbl}`);
       } else if (e.code === 'KeyG' && this.mode === 'driving') {
         this.show3DGpsLine = !this.show3DGpsLine;
         this.ui.updateGpsLineLabel(this.show3DGpsLine);
@@ -306,18 +487,22 @@ class VibeDriveGame {
       } else if (e.code === 'Equal') {
         const vol = this.radio.adjustVolume(0.1);
         this.ui.showToast(`Volume: ${Math.round(vol * 100)}%`);
-      } else if (e.code === 'Escape' && this.mode === 'driving') {
-        this.openMenu();
+      } else if (e.code === 'Escape' && (this.mode === 'driving' || this.mode === 'walking')) {
+        if (document.pointerLockElement === this.canvas) {
+          document.exitPointerLock();
+        } else {
+          this.openMenu();
+        }
       }
     });
 
-    window.addEventListener('keyup', (e) => setKey(e.code, false));
+    window.addEventListener('keyup', (e) => {
+      this.keysDown.delete(e.code);
+      syncMovementInput();
+    });
     window.addEventListener('blur', () => {
-      this.input.forward = false;
-      this.input.backward = false;
-      this.input.left = false;
-      this.input.right = false;
-      this.input.brake = false;
+      this.keysDown.clear();
+      syncMovementInput();
     });
   }
 
@@ -327,20 +512,46 @@ class VibeDriveGame {
     let lastY = 0;
 
     this.canvas.addEventListener('mousedown', (e) => {
-      if (this.mode !== 'driving') return;
-      dragging = true;
-      lastX = e.clientX;
-      lastY = e.clientY;
+      if (this.mode === 'driving') {
+        dragging = true;
+        lastX = e.clientX;
+        lastY = e.clientY;
+      } else if (this.mode === 'walking') {
+        dragging = true;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        // Request smooth first-person Pointer Lock if not locked yet (drag still works if declined!)
+        if (document.pointerLockElement !== this.canvas && this.canvas.requestPointerLock) {
+          try {
+            this.canvas.requestPointerLock();
+          } catch {
+            // Fall back smoothly to mouse-drag look
+          }
+        }
+      }
     });
 
     window.addEventListener('mousemove', (e) => {
+      if (this.mode === 'walking') {
+        if (document.pointerLockElement === this.canvas) {
+          this.walker.applyLookDelta(e.movementX || 0, e.movementY || 0, 0.0024);
+        } else if (dragging) {
+          const dx = e.clientX - lastX;
+          const dy = e.clientY - lastY;
+          lastX = e.clientX;
+          lastY = e.clientY;
+          this.walker.applyLookDelta(dx, dy, 0.0042);
+        }
+        return;
+      }
+
       if (!dragging) return;
       const dx = e.clientX - lastX;
       const dy = e.clientY - lastY;
       lastX = e.clientX;
       lastY = e.clientY;
       this.player.lookYawOffset = Math.max(-1.6, Math.min(1.6, this.player.lookYawOffset - dx * 0.004));
-      this.player.lookPitchOffset = Math.max(-0.22, Math.min(0.75, this.player.lookPitchOffset - dy * 0.004));
+      this.player.lookPitchOffset = Math.max(-0.22, Math.min(1.25, this.player.lookPitchOffset - dy * 0.004));
     });
 
     window.addEventListener('mouseup', () => {
@@ -351,24 +562,40 @@ class VibeDriveGame {
   }
 
   getActiveTargetNodeId() {
-    return this.activeTask === 'to_destination' ? this.destinationId : 'home';
+    return this.gpsTargetId;
   }
 
-  // Click any landmark pin on the bottom-left static Pune map during gameplay to navigate there live!
+  // Click any landmark pin on the bottom-left static Pune map during gameplay for optional GPS routing!
   navigateToLandmarkOnMap(landmarkId) {
     if (!this.map.nodes[landmarkId]) return;
+
+    // Clicking the already-active GPS pin clears GPS back to open Free Drive!
+    if (this.gpsTargetId === landmarkId && this.mode === 'driving') {
+      this.gpsTargetId = null;
+      this.activeTask = 'free_drive';
+      this._recomputeGpsRoute(true);
+      this.ui.showToast('GPS cleared · Free Drive');
+      return;
+    }
+
     if (landmarkId === 'home') {
+      this.gpsTargetId = 'home';
       this.activeTask = 'to_home';
-      this.mode = 'driving';
-      this.ui.showScreen('driving');
+      if (this.mode === 'arrived_destination' || this.mode === 'arrived_home') {
+        this.mode = 'driving';
+        this.ui.showScreen('driving');
+      }
       this._recomputeGpsRoute(true);
       this.ui.showToast('GPS Route set → Home');
     } else if (DESTINATIONS[landmarkId]) {
+      this.gpsTargetId = landmarkId;
       this.destinationId = landmarkId;
       this.activeTask = 'to_destination';
-      this.mode = 'driving';
-      this.ui.showScreen('driving');
-      this.traffic.populate(this.map, this.timingId, this.destinationId);
+      if (this.mode === 'arrived_destination' || this.mode === 'arrived_home') {
+        this.mode = 'driving';
+        this.ui.showScreen('driving');
+      }
+      this.traffic.populate(this.map, this.timingId, landmarkId);
       this._recomputeGpsRoute(true);
       this.ui.showToast(`GPS Route set → ${DESTINATIONS[landmarkId].name}`);
     }
@@ -377,6 +604,11 @@ class VibeDriveGame {
   _recomputeGpsRoute(resetInitialDist = false) {
     if (!this.map) return;
     const targetId = this.getActiveTargetNodeId();
+    if (!targetId) {
+      this.activeRoute = { points: [], distanceMeters: 0, nodePath: [] };
+      this.world.updateGpsRibbon(null, false);
+      return;
+    }
     this.activeRoute = this.map.computeRouteFromPosition(
       this.player.pos.x,
       this.player.pos.z,
@@ -429,14 +661,26 @@ class VibeDriveGame {
     this.radio.setTiming(timingId, this.mode === 'driving' || this.mode === 'arrived_destination');
   }
 
-  startDriveToDestination() {
+  startDrive() {
+    this.walker.setVisible(false);
     this.mode = 'driving';
-    this.activeTask = 'to_destination';
+    this.activeTask = 'free_drive';
+    this.gpsTargetId = null;
+    this.destinationId = null;
+    this.visitedDestinations.clear();
+    this.lastDepartedSpotId = 'home';
 
-    // Spawn at Home facing North along the boulevard toward Pune city
-    const home = this.map.nodes.home;
-    this.player.placeAt(home.x - 4.5, home.z - 22, Math.PI, this.map);
-    this.traffic.populate(this.map, this.timingId, this.destinationId);
+    // Spawn cleanly parked in Home's center bay facing North through the Home gate toward Pune!
+    const homeLot = this.map.parkingLotById.home;
+    const homeBay = homeLot ? homeLot.bays[2] : null;
+    this.player.setGear(1);
+    if (homeBay) {
+      this.player.placeAt(homeBay.x, homeBay.z, homeBay.outwardYaw, this.map);
+    } else {
+      const home = this.map.nodes.home;
+      this.player.placeAt(home.x - 4.5, home.z - 22, Math.PI, this.map);
+    }
+    this.traffic.populate(this.map, this.timingId, null);
     this._recomputeGpsRoute(true);
 
     this.ui.updateCruiseLabel(false);
@@ -444,35 +688,204 @@ class VibeDriveGame {
     this.ui.updateGpsLineLabel(this.show3DGpsLine);
     this.ui.showScreen('driving');
     this.radio.start();
-    this.ui.showToast(`Task 1/2 · Navigate to ${DESTINATIONS[this.destinationId].name}`);
+    this.ui.showToast('Gear 1 (20 km/h) · Shift + ↑/↓ to change gear · Park in any P lot');
   }
 
-  startDriveHome() {
-    this.mode = 'driving';
-    this.activeTask = 'to_home';
+  _parkCarInLot(lot) {
+    if (!lot) return;
+    const bay = this.map.findNearestOpenBay(lot, this.player.pos.x, this.player.pos.z);
+    if (!bay) return;
 
-    // Keep car right at the current destination (user can U-turn or pull out freely toward Home!)
+    // Pick whichever orientation (nose-in vs backed-in) is closer to the player's current heading so car never flips 180°!
+    const wrapDiff = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+    const noseInDiff = wrapDiff(this.player.yaw, bay.yaw);
+    const backInDiff = wrapDiff(this.player.yaw, bay.outwardYaw);
+    const targetYaw = backInDiff < noseInDiff ? bay.outwardYaw : bay.yaw;
+
+    this.player.pos.set(bay.x, this.map.getDriveSurfaceHeight(bay.x, bay.z), bay.z);
+    this.player.yaw = targetYaw;
+    this.player.speed = 0;
+    this.player.steerAngle = 0;
+    this.player.steerInputSmooth = 0;
+    this.player.cruiseControl = false;
+    this.player.syncTransform();
+  }
+
+  keepDriving() {
+    this.walker.setVisible(false);
+    if (document.pointerLockElement === this.canvas) {
+      document.exitPointerLock();
+    }
+    this.mode = 'driving';
+    this.activeTask = 'free_drive';
+    this.gpsTargetId = null;
     this.player.speed = 0;
     this.player.cruiseControl = false;
-    this.traffic.populate(this.map, this.timingId, this.destinationId);
+    this.player.cameraInitialized = false;
     this._recomputeGpsRoute(true);
-
-    // Gently face toward the first GPS waypoint out of the destination plaza
-    if (this.activeRoute.points.length >= 2) {
-      const nextPt = this.activeRoute.points[Math.min(2, this.activeRoute.points.length - 1)];
-      const yawToRoute = Math.atan2(nextPt.x - this.player.pos.x, nextPt.z - this.player.pos.z);
-      this.player.yaw = yawToRoute;
-      this.player.cameraInitialized = false;
-      this.player.syncTransform();
-    }
 
     this.ui.updateCruiseLabel(false);
     this.ui.showScreen('driving');
     this.radio.start();
-    this.ui.showToast('Task 2/2 · Drive Back Home');
+    this.ui.showToast('Cruising Pune · Stop at any destination or click a map pin for GPS');
+  }
+
+  _findNearestLandmark(maxDist = Infinity, includeHome = true) {
+    let bestId = null;
+    let bestDist = maxDist;
+    for (const [id, nd] of Object.entries(this.map.nodes)) {
+      if (!nd.landmark) continue;
+      if (!includeHome && id === 'home') continue;
+      const d = Math.hypot(this.player.pos.x - nd.x, this.player.pos.z - nd.z);
+      if (d < bestDist) {
+        bestDist = d;
+        bestId = id;
+      }
+    }
+    return bestId ? { id: bestId, node: this.map.nodes[bestId], dist: bestDist } : null;
+  }
+
+  stepOutOfCar() {
+    if (this.mode !== 'arrived_destination' && this.mode !== 'arrived_home' && this.mode !== 'driving') return;
+
+    if (this.mode === 'driving') {
+      if (Math.abs(this.player.speed) > 3.5) {
+        this.ui.showToast('Slow down to a stop before stepping out of the car');
+        return;
+      }
+
+      const insideLot = this.map.isInsideParkingLot(this.player.pos.x, this.player.pos.z, null, 1.5);
+      if (insideLot) {
+        // Neatly align car inside the nearest open bay before stepping out!
+        this._parkCarInLot(insideLot);
+        if (insideLot.id === 'home') {
+          this.walkOrigin = 'arrived_home';
+          const hm = this.map.nodes.home?.marathiName;
+          this.walkLocationName = hm ? `Home · ${hm}` : 'Home · Sahyadri Heights';
+          this.lastDepartedSpotId = 'home';
+        } else {
+          this.walkOrigin = 'arrived_destination';
+          this.destinationId = insideLot.id;
+          this.visitedDestinations.add(insideLot.id);
+          this.lastDepartedSpotId = insideLot.id;
+          const dm = this.map.nodes[insideLot.id]?.marathiName;
+          const dn = DESTINATIONS[insideLot.id]?.name || insideLot.label;
+          this.walkLocationName = dm ? `${dn} (${dm})` : dn;
+        }
+      } else {
+        // Near a destination (or Home) but NOT in its designated P Parking Lot -> guide driver into the lot!
+        const near = this._findNearestLandmark(65, true);
+        if (near) {
+          const spotLabel = near.id === 'home' ? 'Home' : DESTINATIONS[near.id]?.name || near.node.label;
+          this.ui.showToast(`Pull into the blue P Parking Lot right beside ${spotLabel} to park & step out`);
+          return;
+        }
+        this.walkOrigin = 'roadside';
+        this.walkLocationName = 'Pune Boulevard';
+      }
+    } else {
+      this.walkOrigin = this.mode;
+      if (this.walkOrigin === 'arrived_destination' && this.destinationId && DESTINATIONS[this.destinationId]) {
+        const dm = this.map.nodes[this.destinationId]?.marathiName;
+        const dn = DESTINATIONS[this.destinationId].name;
+        this.walkLocationName = dm ? `${dn} (${dm})` : dn;
+      } else {
+        const hm = this.map.nodes.home?.marathiName;
+        this.walkLocationName = hm ? `Home · ${hm}` : 'Home · Sahyadri Heights';
+      }
+    }
+
+    this.mode = 'walking';
+    this.player.speed = 0;
+    this.player.isReversing = false;
+    this.player.cruiseControl = false;
+    this.player.setInteriorView(false);
+
+    let anchorNode = null;
+    if (this.walkOrigin === 'arrived_destination' && this.destinationId) {
+      anchorNode = this.map.nodes[this.destinationId];
+    } else if (this.walkOrigin === 'arrived_home') {
+      anchorNode = this.map.nodes.home;
+    } else {
+      anchorNode = {
+        x: this.player.pos.x + Math.sin(this.player.yaw) * 14,
+        z: this.player.pos.z + Math.cos(this.player.yaw) * 14
+      };
+    }
+
+    this.walker.startStepOutFromCar(this.player, this.map, anchorNode);
+    // Soften parked car's headlight beam to gentle parking-lamp level so human isn't washed out by glare!
+    if (this.player.headlightsOn) this.player.headlightSpot.intensity *= 0.25;
+    this.walker.updateCamera(this.camera, 0.016);
+    this.world.updateGpsRibbon(null, false);
+    this.ui.updateWalkPovLabel(this.walker.getViewModeLabel());
+    this.ui.showScreen('walking');
+    this.ui.showToast(`Stepping out at ${this.walkLocationName} — press C for 1st/3rd Person POV`);
+  }
+
+  tryEnterCar() {
+    if (this.mode !== 'walking' || this.walker.isAnimating()) return false;
+    const dist = this.walker.distanceToCar(this.player);
+    if (!this.walker.isNearCar(this.player)) {
+      this.ui.showToast(`Walk closer to your car (${Math.round(dist)} m away) to get back in`);
+      return false;
+    }
+
+    if (document.pointerLockElement === this.canvas) {
+      document.exitPointerLock();
+    }
+
+    this.walker.startStepIntoCar(this.player, this.map, () => {
+      this.player.applyTiming(this.timingId); // Restore full driving headlights
+      this.mode = 'driving';
+      this.player.cameraInitialized = false;
+      this._recomputeGpsRoute(true);
+      this.ui.showScreen('driving');
+      this.ui.showToast(
+        this.walkOrigin === 'arrived_destination'
+          ? 'Back in car · Drive to another Pune spot or click Home on the map'
+          : 'Back in car · Free Drive'
+      );
+    });
+    return true;
+  }
+
+  startDriveHome(autoFaceRoute = true) {
+    this.walker.setVisible(false);
+    if (document.pointerLockElement === this.canvas) {
+      document.exitPointerLock();
+    }
+    this.mode = 'driving';
+    this.activeTask = 'to_home';
+    this.gpsTargetId = 'home';
+
+    // Keep car right where it is parked at the destination
+    this.player.speed = 0;
+    this.player.cruiseControl = false;
+    this.traffic.populate(this.map, this.timingId, null);
+    this._recomputeGpsRoute(true);
+
+    if (autoFaceRoute && this.activeRoute.points.length >= 2) {
+      const nextPt = this.activeRoute.points[Math.min(2, this.activeRoute.points.length - 1)];
+      const yawToRoute = Math.atan2(nextPt.x - this.player.pos.x, nextPt.z - this.player.pos.z);
+      this.player.yaw = yawToRoute;
+      this.player.syncTransform();
+    }
+    this.player.cameraInitialized = false;
+
+    this.ui.updateCruiseLabel(false);
+    this.ui.showScreen('driving');
+    this.radio.start();
+    this.ui.showToast('GPS Route set → Drive Back Home');
   }
 
   openMenu() {
+    this.walker.setVisible(false);
+    this.player.isReversing = false;
+    this.player.setInteriorView(false);
+    if (document.pointerLockElement === this.canvas) {
+      document.exitPointerLock();
+    }
     this.mode = 'menu';
     this.ui.showScreen('menu');
   }
@@ -502,22 +915,64 @@ class VibeDriveGame {
   }
 
   _checkArrival() {
-    const targetNode = this.map.nodes[this.getActiveTargetNodeId()];
-    if (!targetNode) return;
-    const dist = Math.hypot(this.player.pos.x - targetNode.x, this.player.pos.z - targetNode.z);
+    // Clear departure cooldown once car leaves the parking lot and drives > 34m away from lot center
+    if (this.lastDepartedSpotId) {
+      const depLot = this.map.parkingLotById?.[this.lastDepartedSpotId];
+      const depNode = this.map.nodes[this.lastDepartedSpotId];
+      const refX = depLot ? depLot.x : depNode?.x || 0;
+      const refZ = depLot ? depLot.z : depNode?.z || 0;
+      if (
+        !this.map.isInsideParkingLot(this.player.pos.x, this.player.pos.z, depLot, 3.0) &&
+        Math.hypot(this.player.pos.x - refX, this.player.pos.z - refZ) > 34
+      ) {
+        this.lastDepartedSpotId = null;
+      }
+    }
 
-    if (dist < 24) {
-      if (this.activeTask === 'to_destination') {
+    // Require driving into the destination's dedicated P Parking Lot (slowing below ~20 km/h) so car parks cleanly in a bay!
+    for (const destId of Object.keys(DESTINATIONS)) {
+      if (destId === this.lastDepartedSpotId) continue;
+      const lot = this.map.parkingLotById?.[destId];
+      if (!lot) continue;
+      if (
+        this.map.isInsideParkingLot(this.player.pos.x, this.player.pos.z, lot, 1.0) &&
+        Math.abs(this.player.speed) <= 5.6
+      ) {
+        this._parkCarInLot(lot);
+        this.destinationId = destId;
+        this.visitedDestinations.add(destId);
+        this.lastDepartedSpotId = destId;
+        if (this.gpsTargetId === destId) {
+          this.gpsTargetId = null;
+          this.activeTask = 'free_drive';
+          this._recomputeGpsRoute(true);
+        }
         this.mode = 'arrived_destination';
-        this.player.speed = 0;
-        this.player.cruiseControl = false;
-        this.ui.setArrivalInfo(this.destinationId);
+        this.player.isReversing = false;
+        this.player.setInteriorView(false);
+        this.ui.setArrivalInfo(destId, this.map.nodes[destId]?.marathiName || '');
         this.ui.showScreen('arrived_destination');
-      } else {
+        return;
+      }
+    }
+
+    // Check return parking in Home's P Parking Lot (after visiting a spot or when navigating Home)
+    if (this.lastDepartedSpotId !== 'home' && (this.visitedDestinations.size > 0 || this.gpsTargetId === 'home')) {
+      const homeLot = this.map.parkingLotById?.home;
+      if (
+        homeLot &&
+        this.map.isInsideParkingLot(this.player.pos.x, this.player.pos.z, homeLot, 1.0) &&
+        Math.abs(this.player.speed) <= 5.6
+      ) {
+        this._parkCarInLot(homeLot);
+        this.lastDepartedSpotId = 'home';
+        this.gpsTargetId = null;
+        this.activeTask = 'free_drive';
+        this._recomputeGpsRoute(true);
         this.mode = 'arrived_home';
-        this.player.speed = 0;
-        this.player.cruiseControl = false;
-        this.ui.setHomeCompleteInfo(this.destinationId, this.timingId);
+        this.player.isReversing = false;
+        this.player.setInteriorView(false);
+        this.ui.setHomeCompleteInfo(this.visitedDestinations, this.timingId);
         this.ui.showScreen('arrived_home');
       }
     }
@@ -531,7 +986,7 @@ class VibeDriveGame {
     const activeTargetId = this.getActiveTargetNodeId();
 
     if (this.mode === 'driving') {
-      if (!this._isDraggingLook()) {
+      if (!this._isDraggingLook() && !this._holdDebugLook) {
         this.player.lookYawOffset *= Math.exp(-3.5 * dt);
         this.player.lookPitchOffset *= Math.exp(-3.5 * dt);
       }
@@ -541,27 +996,77 @@ class VibeDriveGame {
       this.player.updateCamera(this.camera, dt);
       this._checkArrival();
 
-      // Recompute live dynamic GPS route every 0.35s as player steers, turns, or U-turns!
+      // Recompute live dynamic GPS route every 0.35s when a map pin is active
       this.gpsRecomputeTimer += dt;
       if (this.gpsRecomputeTimer >= 0.35) {
         this.gpsRecomputeTimer = 0;
-        this._recomputeGpsRoute(false);
+        if (this.gpsTargetId) this._recomputeGpsRoute(false);
       }
 
-      const dest = DESTINATIONS[this.destinationId];
+      const activeDest = this.gpsTargetId && this.gpsTargetId !== 'home'
+        ? DESTINATIONS[this.gpsTargetId]
+        : this.destinationId
+          ? DESTINATIONS[this.destinationId]
+          : null;
+      const nearestDest = this._findNearestLandmark(Infinity, false);
+      const nearestAny = this._findNearestLandmark(75, true);
+      const currentRoadOrChowk = this.map.getRoadOrChowkAt(this.player.pos.x, this.player.pos.z);
+
+      // Detect nearby destination (or Home) Parking Lot to prompt driver smoothly into the P lot!
+      let nearbyParking = null;
+      for (const lot of this.map.parkingLots || []) {
+        if (lot.id === this.lastDepartedSpotId) continue;
+        if (lot.id === 'home' && this.visitedDestinations.size === 0 && this.gpsTargetId !== 'home') continue;
+        const dLot = Math.hypot(this.player.pos.x - lot.x, this.player.pos.z - lot.z);
+        const inside = this.map.isInsideParkingLot(this.player.pos.x, this.player.pos.z, lot, 1.0);
+        if (inside || dLot < 62) {
+          nearbyParking = {
+            id: lot.id,
+            name: lot.id === 'home' ? 'Home' : DESTINATIONS[lot.id]?.name || lot.label,
+            marathiName: lot.marathiName || this.map.nodes[lot.id]?.marathiName || '',
+            dist: dLot,
+            inside
+          };
+          break;
+        }
+      }
+
+      const currentInsideLot = this.map.isInsideParkingLot(this.player.pos.x, this.player.pos.z, null, 1.5);
+      const canStepOutHere = Math.abs(this.player.speed) <= 3.5 && Boolean(currentInsideLot);
+      const insideLotLabel = currentInsideLot
+        ? currentInsideLot.id === 'home'
+          ? `Home Parking · ${this.map.nodes.home?.marathiName || ''}`
+          : `${DESTINATIONS[currentInsideLot.id]?.name || currentInsideLot.label} · ${currentInsideLot.marathiName || ''}`
+        : null;
       const remainingKm = Math.max(0, this.activeRoute.distanceMeters / 1000);
       const progress = Math.max(
         0,
         Math.min(1, 1 - this.activeRoute.distanceMeters / Math.max(100, this.initialRouteDist))
       );
-      const trafficProfile = computeTrafficProfile(this.timingId, this.destinationId);
+      const trafficProfile = computeTrafficProfile(
+        this.timingId,
+        this.gpsTargetId && this.gpsTargetId !== 'home' ? this.gpsTargetId : null
+      );
 
       this.ui.updateDrivingHud({
-        task: this.activeTask,
-        destinationName: dest.name,
+        gpsTargetId: this.gpsTargetId,
+        destinationName: activeDest ? activeDest.name : null,
+        currentRoadOrChowk,
+        nearbyParking,
+        nearestSpotName: canStepOutHere
+          ? insideLotLabel
+          : nearestDest
+            ? DESTINATIONS[nearestDest.id]?.name || nearestDest.node.label
+            : null,
+        nearestSpotDistKm: nearestDest ? nearestDest.dist / 1000 : null,
+        canStepOutHere,
         progress,
         remainingKm,
         speedKmh: this.player.getSpeedKmh(),
+        gearLabel: this.player.getGearLabel(),
+        gearMaxKmh: this.player.getGearMaxKmh(),
+        isReversing: this.player.isReversing,
+        isCockpitReverse: this.player.isReversing && this.player.cameraModeIndex === 2,
         compass: this.player.getCompassLabel(),
         trafficSummary: trafficProfile.summary
       });
@@ -570,6 +1075,22 @@ class VibeDriveGame {
       const distWf = Math.hypot(this.player.pos.x - wfNode.x, this.player.pos.z - wfNode.z);
       const wfProx = Math.max(0, 1 - distWf / 260);
       this.radio.updateAmbient(this.player.speed, wfProx, true);
+    } else if (this.mode === 'walking') {
+      this.walker.update(dt, this.map, this.player, this.input);
+      this.traffic.update(dt, this.map, this.player);
+      this.walker.updateCamera(this.camera, dt);
+
+      this.ui.updateWalkingHud({
+        locationName: this.walkLocationName,
+        distToCarMeters: this.walker.distanceToCar(this.player),
+        isNearCar: this.walker.isNearCar(this.player),
+        compass: this.walker.getCompassLabel()
+      });
+
+      const wfNode = this.map.nodes.waterfall;
+      const distWf = Math.hypot(this.walker.pos.x - wfNode.x, this.walker.pos.z - wfNode.z);
+      const wfProx = Math.max(0, 1 - distWf / 260);
+      this.radio.updateAmbient(0, wfProx, false);
     } else if (this.mode === 'menu') {
       this.traffic.update(dt, this.map, this.player);
       this._updateMenuPreviewCamera();
@@ -584,6 +1105,8 @@ class VibeDriveGame {
     if (this.mode !== 'menu' && this.minimap) {
       this.minimap.render({
         player: this.player,
+        walker: this.walker,
+        isWalking: this.mode === 'walking',
         routePoints: this.activeRoute.points,
         activeTargetId,
         trafficVehicles: this.traffic.vehicles,
@@ -593,7 +1116,14 @@ class VibeDriveGame {
     }
 
     this.sky.syncToCamera(this.camera.position);
-    this.world.update(dt, this.elapsed, activeTargetId);
+    // Show sky beacon pillar for active GPS pin, or gentle ground rings at all 5 destinations in Free Drive!
+    const lightFocus =
+      this.mode === 'menu'
+        ? this.camera.position
+        : this.mode === 'walking'
+          ? this.walker.pos
+          : this.player.pos;
+    this.world.update(dt, this.elapsed, this.mode === 'driving' ? activeTargetId : null, this.mode === 'driving', lightFocus);
     this.ui.updateVisualizer(this.radio.getVisualizerLevels(8));
 
     this.composer.render();

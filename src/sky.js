@@ -187,9 +187,15 @@ const MOON_FRAGMENT_SHADER = /* glsl */ `
   uniform vec3 uUp;
   uniform float uMoonGlow;
   uniform float uDayFade;
+  uniform float uMoonAltRad;
+  uniform float uIllumination;
 
   float hash(vec2 p) {
     return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+  }
+
+  vec2 hash2(vec2 p) {
+    return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453);
   }
 
   float noise(vec2 p) {
@@ -203,29 +209,91 @@ const MOON_FRAGMENT_SHADER = /* glsl */ `
     );
   }
 
-  float mariaPattern(vec2 p) {
-    float n = 0.0;
-    n += 0.50 * noise(p * 3.0 + vec2(1.7, 2.3));
-    n += 0.25 * noise(p * 6.2 + vec2(4.1, 1.2));
-    n += 0.15 * noise(p * 12.8 + vec2(0.5, 6.7));
-    n += 0.10 * noise(p * 24.0);
-    return n;
+  float fbm(vec2 p) {
+    float v = 0.0;
+    float a = 0.5;
+    mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
+    for (int i = 0; i < 5; i++) {
+      v += a * noise(p);
+      p = rot * p * 2.08 + vec2(3.1, 1.7);
+      a *= 0.5;
+    }
+    return v;
+  }
+
+  // Subtle multi-scale lunar impact crater relief
+  float craterField(vec2 p, float scale) {
+    vec2 g = floor(p * scale);
+    vec2 f = fract(p * scale);
+    float dMin = 1.0;
+    for (int j = -1; j <= 1; j++) {
+      for (int i = -1; i <= 1; i++) {
+        vec2 o = vec2(float(i), float(j));
+        vec2 r = o + hash2(g + o) - f;
+        float d = length(r);
+        dMin = min(dMin, d);
+      }
+    }
+    // Soft bowl depression + subtle raised ejecta rim
+    float rim = exp(-pow((dMin - 0.34) * 9.0, 2.0)) * 0.22;
+    float bowl = smoothstep(0.05, 0.33, dMin);
+    return bowl * 0.14 + rim;
+  }
+
+  // Authentic near-side lunar maria basin layout (Procellarum, Imbrium, Serenitatis, Tranquillitatis, Crisium, Nubium)
+  float lunarSurfaceAlbedo(vec2 sp) {
+    // Spherical projection warp so markings curve naturally over the lunar globe
+    vec2 q = sp / (0.65 + 0.35 * sqrt(max(0.0, 1.0 - dot(sp, sp))));
+    vec2 warp = vec2(fbm(q * 2.6 + vec2(1.4, 2.1)), fbm(q * 2.6 + vec2(5.7, -1.9))) - 0.5;
+    vec2 wq = q + warp * 0.24;
+
+    float mare = 0.0;
+    // Oceanus Procellarum (west)
+    mare = max(mare, smoothstep(0.56, 0.14, length((wq - vec2(-0.42, 0.08)) * vec2(1.1, 0.72))));
+    // Mare Imbrium (north-west)
+    mare = max(mare, smoothstep(0.42, 0.10, length(wq - vec2(-0.18, 0.34))));
+    // Mare Serenitatis (north-east)
+    mare = max(mare, smoothstep(0.32, 0.08, length(wq - vec2(0.20, 0.28))));
+    // Mare Tranquillitatis & Fecunditatis (east)
+    mare = max(mare, smoothstep(0.36, 0.08, length((wq - vec2(0.36, 0.02)) * vec2(0.95, 1.15))));
+    // Mare Crisium (far east oval)
+    mare = max(mare, smoothstep(0.20, 0.05, length((wq - vec2(0.64, 0.16)) * vec2(1.3, 1.0))));
+    // Mare Nubium (south-west)
+    mare = max(mare, smoothstep(0.34, 0.09, length(wq - vec2(-0.20, -0.28))) * 0.85);
+
+    // Fine highland regolith grain + crater detail + Tycho southern bright highland rays
+    float grain = fbm(q * 6.5 + vec2(2.3, 4.1));
+    float craters = craterField(q + vec2(0.3, -0.2), 4.6) * 0.6 + craterField(q + vec2(-1.1, 0.7), 10.5) * 0.4;
+    float tychoGlow = smoothstep(0.28, 0.02, length(q - vec2(-0.08, -0.58))) * 0.18;
+
+    float highland = 0.76 + (grain - 0.5) * 0.24 + (craters - 0.14) * 0.45 + tychoGlow;
+    float basalt = 0.34 + (grain - 0.5) * 0.16 + (craters - 0.14) * 0.22;
+    return clamp(mix(highland, basalt, mare * 0.88), 0.18, 0.96);
   }
 
   void main() {
-    // Billboard coordinates centered in [-1, 1]; inner 0.46 is lunar disc, outer is subtle atmospheric halo
+    // Billboard coordinates centered in [-1, 1]; inner 0.44 is lunar disc, outer is subtle atmospheric glow
     vec2 p = (vUv - 0.5) * 2.0;
     float r = length(p);
     float discR = 0.44;
-
     if (r > 1.0) discard;
 
-    // Soft atmospheric lunar halo outside the disc
-    float halo = exp(-max(0.0, r - discR) * 5.2) * 0.28 * uMoonGlow * smoothstep(1.0, 0.55, r);
+    // Physically-inspired Rayleigh + Mie atmospheric extinction vs Moon elevation!
+    // Near horizon (0°..18°): long airmass scatters away blue/green -> darker, deeper copper-red harvest Moon.
+    // Overhead (55°..90°): ~1 airmass -> crisp, brighter silver-ivory Moon.
+    float sinAlt = max(0.0, sin(max(0.0, uMoonAltRad)));
+    float airmass = 1.0 / (sinAlt + 0.095);
+    float extraAir = max(0.0, airmass - 1.0);
+    vec3 extinction = exp(-vec3(0.17, 0.40, 0.80) * extraAir);
+    // Subtle extra horizon dimming & warm atmospheric tint near 0°..12°
+    float horizonFactor = 1.0 - smoothstep(0.0, 0.36, sinAlt);
+    vec3 atmoTint = extinction * mix(vec3(1.0, 0.99, 0.96), vec3(1.02, 0.78, 0.58), horizonFactor * 0.55);
 
+    // Subtle atmospheric scatter halo around the Moon (warmer & dimmer near horizon, absent at Amavasya!)
+    float haloStrength = exp(-max(0.0, r - discR) * 6.2) * 0.16 * uMoonGlow * uIllumination * smoothstep(1.0, 0.50, r);
     if (r > discR) {
-      vec3 haloCol = vec3(0.84, 0.89, 1.0) * halo;
-      gl_FragColor = vec4(haloCol, halo);
+      vec3 haloCol = vec3(0.86, 0.90, 0.98) * atmoTint * haloStrength;
+      gl_FragColor = vec4(haloCol, clamp(haloStrength * 1.15, 0.0, 0.45));
       return;
     }
 
@@ -234,24 +302,41 @@ const MOON_FRAGMENT_SHADER = /* glsl */ `
     float z = sqrt(max(0.0, 1.0 - dot(sp, sp)));
     vec3 normal = normalize(uRight * sp.x + uUp * sp.y - uMoonDir * z);
 
-    // Exact sunlight direction for true real-date lunar phase & limb tilt!
-    float ndotl = dot(normal, normalize(uSunDir));
-    float lit = smoothstep(-0.06, 0.14, ndotl);
+    // Micro-rough lunar regolith relief perturbing terminator slightly for organic rocky edge
+    float albedo = lunarSurfaceAlbedo(sp);
+    float roughRelief = (fbm(sp * 9.0 + vec2(1.1, 3.7)) - 0.5) * 0.08;
 
-    // Realistic lunar maria (dark basalt basins) & highlands
-    float maria = mariaPattern(sp * 1.45 + vec2(0.25, -0.15));
-    vec3 highlands = vec3(0.95, 0.94, 0.89);
-    vec3 sea = vec3(0.62, 0.64, 0.68);
-    vec3 surface = mix(sea, highlands, smoothstep(0.36, 0.66, maria));
+    // True solar phase + powdery Lommel-Seeliger lunar reflectance (not shiny plastic!)
+    float ndotl = dot(normal, normalize(uSunDir)) + roughRelief;
+    float phaseMask = smoothstep(-0.04, 0.11, ndotl);
+    float lommel = max(0.0, ndotl) / (max(0.0, ndotl) + max(0.18, z) * 0.52);
+    float lunarShade = phaseMask * (0.58 + 0.48 * lommel);
 
-    // Limb softening
-    float limb = smoothstep(1.0, 0.88, length(sp));
-    // Earthshine faintly visible on unlit side at night; transparent against bright daytime sky
-    float earthshine = 0.045 * uMoonGlow;
-    vec3 color = surface * (lit * (0.9 + 0.35 * uMoonGlow) + earthshine);
+    // Rich realistic regolith color (cool slate-grey maria, warm dusty ivory highlands)
+    vec3 mareCol = vec3(0.56, 0.57, 0.60);
+    vec3 highlandCol = vec3(0.92, 0.90, 0.85);
+    vec3 surfaceCol = mix(mareCol, highlandCol, smoothstep(0.32, 0.78, albedo)) * albedo;
 
-    float alpha = limb * mix(lit * 0.55, 0.98, uDayFade);
-    gl_FragColor = vec4(color, clamp(alpha, 0.0, 1.0));
+    // Keep peak luminance cleanly calibrated below bloom clipping so craters & maria remain razor-sharp!
+    // Overhead full moon peaks ~0.82 (silvery bright); low 10° horizon moon dims & reddens to ~0.46 copper-amber!
+    float baseBrightness = mix(0.92, 1.02, uMoonGlow);
+    vec3 litColor = surfaceCol * lunarShade * baseBrightness * atmoTint;
+
+    // Very subtle natural earthshine on the unlit portion (blends softly into night sky — zero artificial rim!)
+    float earthshine = 0.018 * uMoonGlow * (1.0 - horizonFactor * 0.65);
+    vec3 darkSideCol = surfaceCol * earthshine * vec3(0.75, 0.82, 0.96);
+
+    vec3 finalCol = litColor + darkSideCol;
+
+    // Soft atmospheric anti-aliased limb + fade unlit half cleanly into bright/twilight sky
+    float limb = smoothstep(1.0, 0.91, length(sp));
+    float nightDarkAlpha = mix(0.22 * uMoonGlow * (1.0 - horizonFactor * 0.5), 0.98, phaseMask);
+    float dayAlpha = phaseMask * (0.48 + 0.25 * albedo);
+    float alpha = limb * mix(dayAlpha, nightDarkAlpha, uDayFade);
+
+    // Atmospheric horizon fade right at 0°..2° so Moon rises seamlessly through Pune horizon haze
+    float riseFade = smoothstep(-0.015, 0.045, sinAlt);
+    gl_FragColor = vec4(finalCol, clamp(alpha * riseFade, 0.0, 0.98));
   }
 `;
 
@@ -260,8 +345,8 @@ export class StaticSkySystem {
     this.group = new THREE.Group();
     scene.add(this.group);
 
-    // 1. Static Atmospheric Sky Dome
-    const domeGeo = new THREE.SphereGeometry(2400, 48, 32);
+    // 1. Static Atmospheric Sky Dome (behind distant Sahyadri mountain ridge at r=2350)
+    const domeGeo = new THREE.SphereGeometry(2800, 48, 32);
     this.skyUniforms = {
       uZenith: { value: new THREE.Color('#0c1133') },
       uUpper: { value: new THREE.Color('#292052') },
@@ -313,13 +398,16 @@ export class StaticSkySystem {
       uRight: { value: new THREE.Vector3(1, 0, 0) },
       uUp: { value: new THREE.Vector3(0, 1, 0) },
       uMoonGlow: { value: 0.9 },
-      uDayFade: { value: 1.0 }
+      uDayFade: { value: 1.0 },
+      uMoonAltRad: { value: 0.5 },
+      uIllumination: { value: 0.8 }
     };
-    const moonGeo = new THREE.PlaneGeometry(210, 210);
+    const moonGeo = new THREE.PlaneGeometry(255, 255);
     const moonMat = new THREE.ShaderMaterial({
       vertexShader: MOON_VERTEX_SHADER,
       fragmentShader: MOON_FRAGMENT_SHADER,
       uniforms: this.moonUniforms,
+      side: THREE.DoubleSide,
       transparent: true,
       depthWrite: false,
       fog: false
@@ -351,7 +439,7 @@ export class StaticSkySystem {
       this.group.remove(this.starPoints);
       this.starPoints.geometry.dispose();
     }
-    const starData = buildStarFieldData(astro.lstDeg, 2220);
+    const starData = buildStarFieldData(astro.lstDeg, 2650);
     const starGeo = new THREE.BufferGeometry();
     starGeo.setAttribute('position', new THREE.BufferAttribute(starData.positions, 3));
     starGeo.setAttribute('color', new THREE.BufferAttribute(starData.colors, 3));
@@ -364,20 +452,20 @@ export class StaticSkySystem {
     // Position real Moon at its true Pune (Alt, Az) with accurate solar-lit phase!
     if (astro.moon.isUp) {
       this.moonMesh.visible = true;
-      const dist = 2050;
+      const dist = 2520;
       const mDir = astro.moon.dir.clone().normalize();
       this.moonMesh.position.copy(mDir).multiplyScalar(dist);
-      this.moonMesh.lookAt(0, 0, 0);
 
-      // Compute billboard basis vectors in world space so 3D sphere shading aligns with real Sun vector
+      // Build STRICT RIGHT-HANDED orthonormal billboard basis (det = +1) with +Z facing camera (-mDir)!
+      // Previous left-handed basis (det = -1) corrupted setFromRotationMatrix and culled the Moon!
+      const zAxis = mDir.clone().negate();
       const worldUp = new THREE.Vector3(0, 1, 0);
-      const right = new THREE.Vector3().crossVectors(worldUp, mDir);
+      const right = new THREE.Vector3().crossVectors(worldUp, zAxis);
       if (right.lengthSq() < 1e-4) right.set(1, 0, 0);
       else right.normalize();
-      const up = new THREE.Vector3().crossVectors(mDir, right).normalize();
+      const up = new THREE.Vector3().crossVectors(zAxis, right).normalize();
 
-      // Ensure mesh orientation matches (right, up)
-      const basis = new THREE.Matrix4().makeBasis(right, up, mDir.clone().negate());
+      const basis = new THREE.Matrix4().makeBasis(right, up, zAxis);
       this.moonMesh.quaternion.setFromRotationMatrix(basis);
 
       this.moonUniforms.uMoonDir.value.copy(mDir);
@@ -385,8 +473,10 @@ export class StaticSkySystem {
       this.moonUniforms.uRight.value.copy(right);
       this.moonUniforms.uUp.value.copy(up);
       this.moonUniforms.uMoonGlow.value = cfg.moonGlow;
+      this.moonUniforms.uMoonAltRad.value = (astro.moon.altDeg * Math.PI) / 180;
+      this.moonUniforms.uIllumination.value = astro.moon.illumination;
       // Night/twilight shows full contrast; daytime shows subtle pale moon
-      this.moonUniforms.uDayFade.value = cfg.starVisibility > 0.1 ? 1.0 : 0.28;
+      this.moonUniforms.uDayFade.value = cfg.starVisibility > 0.1 ? 1.0 : 0.22;
     } else {
       this.moonMesh.visible = false;
     }

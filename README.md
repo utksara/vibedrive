@@ -52,7 +52,8 @@ Traffic density and vehicle mix dynamically combine both **timing** and **destin
 - `[` / `]` — Previous / Next Radio Track
 - `M` / `-` / `+` — Mute / Volume Down / Volume Up
 - `H` — Minimal HUD (keeps bottom-left Pune Map visible)
-- `Esc` — Trip Menu
+- `Enter` *(on arrival)* — Step out of car to explore on foot in First-Person Human POV (`WASD` walk, `Shift` jog, Click/Drag mouse or `Q/E` to look around); walk back near your parked car and press `Enter` to get back in and continue the Drive Home session
+- `Esc` — Exit mouse look / Trip Menu
 - `F11` — Fullscreen
 
 ## Development

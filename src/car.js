@@ -3,9 +3,56 @@
 // smooth sliding building/boundary collisions — ZERO automatic steering tweaks!
 
 import * as THREE from 'three';
+import itemsListRaw from './items_list.yaml?raw';
 import { CAR_PAINTS, getCityLightDistribution } from './config.js';
 import { WORLD_HALF_SIZE } from './map.js';
 import { testObb2D } from './traffic.js';
+
+// Parse the `car:` -> `gears:` speed limit table directly from src/items_list.yaml
+export function parseCarConfigFromYaml(yamlText = itemsListRaw) {
+  const defaultGears = { 1: 20, 2: 40, 3: 60, 4: 80, 5: 120 };
+  const parsedGears = {};
+  let inCar = false;
+  let inGears = false;
+
+  for (const rawLine of yamlText.split(/\r?\n/)) {
+    const trimmed = rawLine.trim();
+    if (!trimmed || trimmed.startsWith('#')) continue;
+    const indent = rawLine.search(/\S/);
+    if (indent === 0) {
+      inCar = trimmed.toLowerCase().startsWith('car:');
+      inGears = false;
+      continue;
+    }
+    if (!inCar) continue;
+
+    const m = trimmed.match(/^([a-zA-Z0-9_]+)\s*:\s*(.*)$/);
+    if (!m) continue;
+    const key = m[1];
+    const valStr = m[2].trim();
+    if (indent <= 2) {
+      inGears = key === 'gears' && valStr === '';
+      continue;
+    }
+    if (inGears) {
+      const gNum = Number(key);
+      const kmh = Number(valStr);
+      if (Number.isInteger(gNum) && gNum >= 1 && Number.isFinite(kmh) && kmh > 0) {
+        parsedGears[gNum] = kmh;
+      }
+    }
+  }
+
+  const gears = Object.keys(parsedGears).length ? parsedGears : defaultGears;
+  const sortedGearNumbers = Object.keys(gears)
+    .map(Number)
+    .sort((a, b) => a - b);
+  return {
+    gears,
+    minGear: sortedGearNumbers[0] || 1,
+    maxGear: sortedGearNumbers[sortedGearNumbers.length - 1] || 5
+  };
+}
 
 function createHeadlightRoadTexture() {
   const canvas = document.createElement('canvas');
@@ -37,7 +84,49 @@ function createHeadlightRoadTexture() {
   return tex;
 }
 
-export const CAMERA_MODES = ['Chase', 'Low Cinematic', 'Bonnet', 'Scenic'];
+export const CAMERA_MODES = ['Chase', 'Low Cinematic', 'Cockpit', 'Scenic'];
+
+function createDashClusterTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 192;
+  const ctx = canvas.getContext('2d');
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return { canvas, ctx, tex };
+}
+
+function createInfotainmentTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 320;
+  canvas.height = 192;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#0d1320';
+  ctx.fillRect(0, 0, 320, 192);
+  ctx.strokeStyle = 'rgba(111, 255, 233, 0.35)';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(4, 4, 312, 184);
+
+  ctx.fillStyle = '#6fffe9';
+  ctx.font = '700 22px system-ui, -apple-system, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('VIBEDRIVE · PUNE', 160, 56);
+
+  ctx.fillStyle = '#c8d6eb';
+  ctx.font = '600 16px system-ui, -apple-system, sans-serif';
+  ctx.fillText('OPEN-WORLD SCENIC DRIVE', 160, 88);
+
+  for (let i = 0; i < 12; i++) {
+    const h = 14 + Math.sin(i * 0.9 + 0.5) * 18 + 18;
+    ctx.fillStyle = i % 2 === 0 ? '#f0a663' : '#6fffe9';
+    ctx.fillRect(46 + i * 19, 158 - h, 11, h);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
 
 export class PlayerCar {
   constructor(scene, paintId = 'ivory') {
@@ -49,6 +138,8 @@ export class PlayerCar {
     this.pos = new THREE.Vector3(0, 0, 640);
     this.yaw = Math.PI; // Facing North (-Z): forward vector = (sin(yaw), 0, cos(yaw))
     this.speed = 0; // m/s (negative = reverse)
+    this.carConfig = parseCarConfigFromYaml(itemsListRaw);
+    this.gear = this.carConfig.minGear;
     this.steerInputSmooth = 0; // Progressive ramp in [-1, 1] so quick taps make tiny gentle corrections
     this.steerAngle = 0; // Actual front wheel lock angle in radians
     this.bodyRoll = 0;
@@ -56,8 +147,12 @@ export class PlayerCar {
     this.wheelSpin = 0;
     this.smoothNormal = new THREE.Vector3(0, 1, 0);
     this.isBraking = false;
+    this.isReversing = false;
+    this.reverseHoldTimer = 0;
     this.cruiseControl = false;
     this.cameraModeIndex = 0;
+    this._dashUpdateAccum = 0;
+    this._lastDashKey = '';
 
     // Smooth camera state + mouse sky-look
     this.camPos = new THREE.Vector3();
@@ -67,6 +162,7 @@ export class PlayerCar {
     this.lookPitchOffset = 0;
 
     this._buildMesh(paintId);
+    this._buildCockpitInterior();
   }
 
   _buildMesh(paintId) {
@@ -101,6 +197,8 @@ export class PlayerCar {
     cabin.position.set(0, 1.12, -0.22);
     const roof = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.08, 1.62), this.paintMat);
     roof.position.set(0, 1.4, -0.28);
+    this.exteriorCabinGroup = new THREE.Group();
+    this.exteriorCabinGroup.add(cabin, roof);
 
     const bumper = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.2, 4.42), trimMat);
     bumper.position.set(0, 0.34, 0);
@@ -123,6 +221,13 @@ export class PlayerCar {
     this.taillightMat = new THREE.MeshBasicMaterial({ color: '#c41e2e' });
     const tailBar = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.13, 0.08), this.taillightMat);
     tailBar.position.set(0, 0.7, -2.18);
+
+    // Crisp white reverse lamps on rear tailbar (light up automatically when reversing!)
+    this.reverseLightMat = new THREE.MeshBasicMaterial({ color: '#3b3e45' });
+    const revL = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.1, 0.09), this.reverseLightMat);
+    revL.position.set(-0.46, 0.69, -2.19);
+    const revR = revL.clone();
+    revR.position.x = 0.46;
 
     // Real dynamic headlight beam + ground-hugging asphalt projection pool
     this.headlightSpot = new THREE.SpotLight('#ffe7be', 0, 135, Math.PI * 0.32, 0.7, 1.25);
@@ -176,8 +281,7 @@ export class PlayerCar {
     this.bodyGroup.add(
       lowerBody,
       hood,
-      cabin,
-      roof,
+      this.exteriorCabinGroup,
       bumper,
       spoiler,
       mirrorL,
@@ -185,8 +289,190 @@ export class PlayerCar {
       hlL,
       hlR,
       tailBar,
+      revL,
+      revR,
       roadBeam
     );
+  }
+
+  // Detailed Right-Hand-Drive (Indian!) 3D Car Cockpit Interior shown when Camera Mode = 'Cockpit'
+  // Local axes: +Z = Forward, +Y = Up, -X = Driver's RIGHT side, +X = Passenger LEFT side!
+  _buildCockpitInterior() {
+    this.cockpitGroup = new THREE.Group();
+    this.cockpitGroup.visible = false;
+
+    const dashMat = new THREE.MeshStandardMaterial({ color: '#1b1f27', roughness: 0.86, metalness: 0.08 });
+    const softTrimMat = new THREE.MeshStandardMaterial({ color: '#2b313d', roughness: 0.78, metalness: 0.12 });
+    const pillarMat = new THREE.MeshStandardMaterial({ color: '#22262f', roughness: 0.82 });
+    const leatherMat = new THREE.MeshStandardMaterial({ color: '#14171d', roughness: 0.68, metalness: 0.14 });
+    const chromeMat = new THREE.MeshStandardMaterial({ color: '#9ba5b3', roughness: 0.32, metalness: 0.65 });
+    const accentTrimMat = new THREE.MeshStandardMaterial({ color: '#8f6b4b', roughness: 0.55, metalness: 0.2 });
+
+    // 1. Sculpted full-width dashboard deck & lower knee bolster
+    const dashTop = new THREE.Mesh(new THREE.BoxGeometry(1.64, 0.16, 0.56), dashMat);
+    dashTop.position.set(0, 0.90, 0.64);
+    const dashFrontLip = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.04, 0.08), accentTrimMat);
+    dashFrontLip.position.set(0, 0.92, 0.36);
+    const dashLower = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.32, 0.44), softTrimMat);
+    dashLower.position.set(0, 0.68, 0.62);
+    const centerConsole = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.28, 1.15), softTrimMat);
+    centerConsole.position.set(0.02, 0.68, 0.14);
+    const doorR = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.44, 1.45), softTrimMat);
+    doorR.position.set(-0.82, 0.84, 0.05);
+    const doorL = doorR.clone();
+    doorL.position.x = 0.82;
+    this.cockpitGroup.add(dashTop, dashFrontLip, dashLower, centerConsole, doorR, doorL);
+
+    // 2. Driver Instrument Binnacle Hood (Right-Hand Drive: x = -0.36!) + Live Digital Speed/Gear Cluster
+    const binnacle = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.17, 0.28), dashMat);
+    binnacle.position.set(-0.36, 1.03, 0.56);
+    this.dashCluster = createDashClusterTexture();
+    this.dashClusterMat = new THREE.MeshBasicMaterial({ map: this.dashCluster.tex, color: '#d8e0eb' });
+    const clusterScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.38, 0.145), this.dashClusterMat);
+    clusterScreen.position.set(-0.36, 1.02, 0.415);
+    clusterScreen.rotation.y = Math.PI;
+    clusterScreen.rotation.x = -0.14;
+    this.cockpitGroup.add(binnacle, clusterScreen);
+
+    // 3. Center Infotainment Touchscreen (angled toward right-side driver!)
+    const infoBezel = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.17, 0.04), leatherMat);
+    infoBezel.position.set(0.06, 1.04, 0.54);
+    infoBezel.rotation.y = -0.14;
+    const infoTex = createInfotainmentTexture();
+    const infoScreen = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.25, 0.145),
+      new THREE.MeshBasicMaterial({ map: infoTex, color: '#bcc7d6' })
+    );
+    infoScreen.position.set(0.06, 1.04, 0.518);
+    infoScreen.rotation.y = Math.PI - 0.14;
+    this.cockpitGroup.add(infoBezel, infoScreen);
+
+    // 4. Right-Hand-Drive Steering Column & Live Rotating 3D Steering Wheel (x = -0.36)!
+    const column = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.048, 0.3, 10), dashMat);
+    column.rotation.x = Math.PI / 2 - 0.24;
+    column.position.set(-0.36, 0.91, 0.44);
+    this.cockpitGroup.add(column);
+
+    this.steeringWheelMount = new THREE.Group();
+    this.steeringWheelMount.position.set(-0.36, 0.945, 0.31);
+    this.steeringWheelMount.rotation.x = -0.24;
+
+    this.steeringWheelGroup = new THREE.Group();
+    const wheelRim = new THREE.Mesh(new THREE.TorusGeometry(0.165, 0.018, 12, 32), leatherMat);
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.056, 0.034, 16), leatherMat);
+    hub.rotation.x = Math.PI / 2;
+    const emblem = new THREE.Mesh(new THREE.RingGeometry(0.016, 0.024, 16), chromeMat);
+    emblem.position.set(0, 0, -0.019);
+    emblem.rotation.y = Math.PI;
+    const spokeH = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.025, 0.018), softTrimMat);
+    const spokeB = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.15, 0.018), softTrimMat);
+    spokeB.position.set(0, -0.08, 0);
+    const topMarker = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.024, 0.04), accentTrimMat);
+    topMarker.position.set(0, 0.165, 0);
+    this.steeringWheelGroup.add(wheelRim, hub, emblem, spokeH, spokeB, topMarker);
+
+    this.steeringWheelMount.add(this.steeringWheelGroup);
+    this.cockpitGroup.add(this.steeringWheelMount);
+
+    // 5. Realistic Sloped A-Pillars, Roof Header Trim, Wipers & Interior Rear-View Mirror!
+    const buildAPillar = (sideX) => {
+      const p = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.66, 0.075), pillarMat);
+      p.position.set(sideX, 1.26, 0.52);
+      p.rotation.x = -0.6;
+      p.rotation.z = sideX > 0 ? 0.11 : -0.11;
+      return p;
+    };
+    const aPillarR = buildAPillar(-0.77);
+    const aPillarL = buildAPillar(0.77);
+    const roofHeader = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.08, 0.34), pillarMat);
+    roofHeader.position.set(0, 1.52, 0.24);
+    const roofInner = new THREE.Mesh(new THREE.BoxGeometry(1.54, 0.06, 1.55), pillarMat);
+    roofInner.position.set(0, 1.53, -0.45);
+
+    const mirrorStem = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.1, 6), leatherMat);
+    mirrorStem.position.set(0.04, 1.47, 0.36);
+    const mirrorHousing = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.054, 0.026), leatherMat);
+    mirrorHousing.position.set(0.04, 1.41, 0.35);
+    const mirrorGlass = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.175, 0.044),
+      new THREE.MeshStandardMaterial({ color: '#425166', roughness: 0.12, metalness: 0.72 })
+    );
+    mirrorGlass.position.set(0.04, 1.41, 0.335);
+    mirrorGlass.rotation.y = Math.PI;
+
+    const wiper1 = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.016, 0.024), leatherMat);
+    wiper1.position.set(-0.26, 0.99, 0.88);
+    wiper1.rotation.y = 0.06;
+    const wiper2 = wiper1.clone();
+    wiper2.position.set(0.32, 0.99, 0.87);
+
+    this.cockpitGroup.add(aPillarR, aPillarL, roofHeader, roofInner, mirrorStem, mirrorHousing, mirrorGlass, wiper1, wiper2);
+    this.bodyGroup.add(this.cockpitGroup);
+    this._renderDashCluster();
+  }
+
+  setInteriorView(active) {
+    if (this.cockpitGroup) this.cockpitGroup.visible = Boolean(active);
+    if (this.exteriorCabinGroup) this.exteriorCabinGroup.visible = !active;
+  }
+
+  _renderDashCluster() {
+    if (!this.dashCluster) return;
+    const speedKmh = this.getSpeedKmh();
+    const gearLbl = this.getGearLabel();
+    const maxKmh = this.getGearMaxKmh();
+    const key = `${speedKmh}|${gearLbl}|${maxKmh}|${this.headlightsOn ? 1 : 0}|${this.isReversing ? 1 : 0}`;
+    if (key === this._lastDashKey) return;
+    this._lastDashKey = key;
+
+    const { ctx, tex } = this.dashCluster;
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(0, 0, 512, 192);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(4, 4, 504, 184);
+
+    const cx = 132;
+    const cy = 104;
+    const r = 68;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, Math.PI * 0.75, Math.PI * 2.25);
+    ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+    ctx.lineWidth = 10;
+    ctx.stroke();
+
+    const frac = Math.min(1, speedKmh / 120);
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, Math.PI * 0.75, Math.PI * (0.75 + 1.5 * frac));
+    ctx.strokeStyle = this.isReversing ? '#ff6b6b' : '#6fffe9';
+    ctx.lineWidth = 10;
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.font = '700 44px system-ui, -apple-system, sans-serif';
+    ctx.fillText(`${speedKmh}`, cx, cy + 12);
+    ctx.fillStyle = '#9db0c9';
+    ctx.font = '600 15px system-ui, -apple-system, sans-serif';
+    ctx.fillText('KM/H', cx, cy + 36);
+
+    ctx.fillStyle = this.isReversing ? '#ff7a7a' : '#f0a663';
+    ctx.font = '800 58px system-ui, -apple-system, sans-serif';
+    ctx.fillText(gearLbl, 366, 108);
+
+    ctx.fillStyle = '#c5d2e3';
+    ctx.font = '600 18px system-ui, -apple-system, sans-serif';
+    ctx.fillText(this.isReversing ? 'REAR VIEW' : `MAX ${maxKmh} KM/H`, 366, 142);
+
+    ctx.fillStyle = this.headlightsOn ? '#7cf7c0' : '#3a4252';
+    ctx.beginPath();
+    ctx.arc(256, 44, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = this.headlightsOn ? '#9cfad0' : '#586275';
+    ctx.font = '600 13px system-ui, sans-serif';
+    ctx.fillText(this.headlightsOn ? 'LIGHTS ON' : 'DAY', 256, 70);
+
+    tex.needsUpdate = true;
   }
 
   setPaint(paintId) {
@@ -217,8 +503,12 @@ export class PlayerCar {
     this.bodyRoll = 0;
     this.bodyPitch = 0;
     this.cruiseControl = false;
+    this.isReversing = false;
+    this.reverseHoldTimer = 0;
     this.cameraInitialized = false;
     this.smoothNormal.copy(map.getNormalAt(x, z));
+    if (this.steeringWheelGroup) this.steeringWheelGroup.rotation.z = 0;
+    this._renderDashCluster();
     this.syncTransform();
   }
 
@@ -243,6 +533,33 @@ export class PlayerCar {
     return CAMERA_MODES[this.cameraModeIndex];
   }
 
+  getGearMaxKmh(gear = this.gear) {
+    return this.carConfig.gears[gear] || 20;
+  }
+
+  getGearLabel() {
+    if (this.speed < -0.35) return 'R';
+    return `G${this.gear}`;
+  }
+
+  setGear(g) {
+    const clamped = Math.max(this.carConfig.minGear, Math.min(this.carConfig.maxGear, Math.round(g)));
+    this.gear = clamped;
+    return { gear: this.gear, maxKmh: this.getGearMaxKmh() };
+  }
+
+  shiftGearUp() {
+    const prev = this.gear;
+    this.gear = Math.min(this.carConfig.maxGear, this.gear + 1);
+    return { changed: this.gear !== prev, gear: this.gear, maxKmh: this.getGearMaxKmh() };
+  }
+
+  shiftGearDown() {
+    const prev = this.gear;
+    this.gear = Math.max(this.carConfig.minGear, this.gear - 1);
+    return { changed: this.gear !== prev, gear: this.gear, maxKmh: this.getGearMaxKmh() };
+  }
+
   update(dt, map, input, allowControl = true) {
     const accel = allowControl && input.forward ? 1 : 0;
     const brake = allowControl && input.backward ? 1 : 0;
@@ -254,19 +571,25 @@ export class PlayerCar {
       this.cruiseControl = false;
     }
 
-    const onRoad = map.getRoadDistanceAt(this.pos.x, this.pos.z) < 15;
-    const maxSpeed = onRoad ? 28.5 : 14.5; // ~102 km/h on asphalt, softer grip off-road
+    const onRoad = map.getRoadDistanceAt(this.pos.x, this.pos.z) < 18;
+    // Speed cap driven directly by current gear from src/items_list.yaml (`car.gears`)!
+    const gearMaxMs = this.getGearMaxKmh() / 3.6;
+    const maxSpeed = onRoad ? gearMaxMs : Math.min(gearMaxMs, 15.0);
     const maxReverse = -9.5;
-    const cruiseTarget = 16.7; // ~60 km/h speed hold (manual steering!)
+    const cruiseTarget = Math.min(16.7, maxSpeed); // Respects current gear speed limit!
 
-    // Longitudinal acceleration / braking / reverse
+    // Longitudinal acceleration / braking / reverse / gear engine-braking
     let targetAccel = 0;
     if (accel) {
       if (this.speed < -0.5) {
         targetAccel = 22.0; // Brake out of reverse smoothly
+      } else if (this.speed > maxSpeed + 0.05) {
+        // Above current gear limit (e.g. after downshifting): gentle engine braking back to gear limit!
+        targetAccel = -9.5;
       } else {
-        const speedRatio = Math.max(0, this.speed / maxSpeed);
-        targetAccel = 12.0 * (1 - speedRatio * 0.7);
+        const speedRatio = Math.max(0, this.speed / Math.max(1, maxSpeed));
+        const basePull = this.gear <= 2 ? 11.5 : this.gear <= 4 ? 12.2 : 13.0;
+        targetAccel = basePull * (1 - speedRatio * 0.58);
       }
     } else if (brake) {
       if (this.speed > 0.6) {
@@ -278,18 +601,40 @@ export class PlayerCar {
       targetAccel = -24.0 * Math.sign(this.speed);
     } else if (this.cruiseControl && allowControl) {
       const err = cruiseTarget - this.speed;
-      targetAccel = Math.max(-6, Math.min(6, err * 1.4));
+      targetAccel = Math.max(-7, Math.min(6, err * 1.4));
     } else {
       const drag = onRoad ? 0.24 : 0.72;
-      targetAccel = -this.speed * drag - Math.sign(this.speed) * 0.55;
+      const engineOverspeedBrake = this.speed > maxSpeed + 0.1 ? -7.5 : 0;
+      targetAccel = -this.speed * drag - Math.sign(this.speed) * 0.55 + engineOverspeedBrake;
       if (Math.abs(this.speed) < 0.14) {
         this.speed = 0;
         targetAccel = 0;
       }
     }
 
-    this.speed = Math.max(maxReverse, Math.min(maxSpeed, this.speed + targetAccel * dt));
+    const nextSpeed = this.speed + targetAccel * dt;
+    // Allow smooth engine-braking down to gear limit when downshifting, but NEVER accelerate past maxSpeed!
+    if (this.speed <= maxSpeed + 0.05) {
+      this.speed = Math.max(maxReverse, Math.min(maxSpeed, nextSpeed));
+    } else {
+      this.speed = Math.max(maxSpeed, nextSpeed);
+    }
     if (handbrake && Math.abs(this.speed) < 0.45) this.speed = 0;
+
+    // Automatic Rear-View state while reversing (with smooth 0.4s hold to prevent flicker during 3-point turns!)
+    if (this.speed < -0.25 || (brake && this.speed <= 0.15)) {
+      this.isReversing = true;
+      this.reverseHoldTimer = 0.42;
+    } else if (this.speed > 0.35 || accel) {
+      this.isReversing = false;
+      this.reverseHoldTimer = 0;
+    } else if (this.reverseHoldTimer > 0) {
+      this.reverseHoldTimer = Math.max(0, this.reverseHoldTimer - dt);
+      if (this.reverseHoldTimer <= 0) this.isReversing = false;
+    }
+    if (this.reverseLightMat) {
+      this.reverseLightMat.color.set(this.isReversing ? '#ffffff' : '#3b3e45');
+    }
 
     // Progressive keyboard steering: gentle ~3-5° micro-taps at cruising speed, smooth full lock when held!
     // ZERO automatic heading pull toward any road spline!
@@ -352,7 +697,7 @@ export class PlayerCar {
       this.speed *= 0.45;
     }
 
-    // Exact OBB-vs-AABB collision against 10–24 floor Pune buildings (matches exact car footprint!)
+    // Exact OBB-vs-OBB collision against 10–24 floor Pune buildings (matches exact rotated footprints!)
     const playerObb = {
       x: nextX,
       z: nextZ,
@@ -364,19 +709,7 @@ export class PlayerCar {
     };
     for (let i = 0; i < map.buildingColliders.length; i++) {
       const b = map.buildingColliders[i];
-      const bHalfW = (b.maxX - b.minX) * 0.5;
-      const bHalfL = (b.maxZ - b.minZ) * 0.5;
-      const bx = (b.minX + b.maxX) * 0.5;
-      const bz = (b.minZ + b.maxZ) * 0.5;
-      const hit = testObb2D(playerObb, {
-        x: bx,
-        z: bz,
-        fx: 0,
-        fz: 1,
-        halfW: bHalfW,
-        halfL: bHalfL,
-        boundR: Math.hypot(bHalfW, bHalfL)
-      });
+      const hit = testObb2D(playerObb, b);
       if (hit) {
         nextX += hit.nx * hit.overlap;
         nextZ += hit.nz * hit.overlap;
@@ -384,6 +717,48 @@ export class PlayerCar {
         playerObb.z = nextZ;
         const velIntoWall = (fwdX * hit.nx + fwdZ * hit.nz) * this.speed;
         if (velIntoWall < 0) this.speed *= 0.65;
+      }
+    }
+
+    // Exact OBB-vs-Circle collision against Indian Roundabout (Chauraha) concrete islands
+    const rightX = -fwdZ;
+    const rightZ = fwdX;
+    for (let i = 0; i < (map.roundabouts?.length || 0); i++) {
+      const rb = map.roundabouts[i];
+      const dx = rb.x - nextX;
+      const dz = rb.z - nextZ;
+      const maxCheck = rb.islandRadius + 2.5;
+      if (dx * dx + dz * dz > maxCheck * maxCheck) continue;
+
+      const localR = dx * rightX + dz * rightZ;
+      const localF = dx * fwdX + dz * fwdZ;
+      const clampedR = Math.max(-0.96, Math.min(0.96, localR));
+      const clampedF = Math.max(-2.21, Math.min(2.21, localF));
+      const diffR = localR - clampedR;
+      const diffF = localF - clampedF;
+      const distSq = diffR * diffR + diffF * diffF;
+
+      if (distSq < rb.islandRadius * rb.islandRadius) {
+        const dist = Math.sqrt(distSq);
+        let nx, nz, overlap;
+        if (dist > 1e-4) {
+          // Push car outward away from island center along exact closest-point normal
+          const inv = 1 / dist;
+          const nLocalR = -diffR * inv;
+          const nLocalF = -diffF * inv;
+          nx = rightX * nLocalR + fwdX * nLocalF;
+          nz = rightZ * nLocalR + fwdZ * nLocalF;
+          overlap = rb.islandRadius - dist;
+        } else {
+          const cDist = Math.hypot(dx, dz) || 1;
+          nx = -dx / cDist;
+          nz = -dz / cDist;
+          overlap = rb.islandRadius;
+        }
+        nextX += nx * overlap;
+        nextZ += nz * overlap;
+        const velIntoKerb = (fwdX * nx + fwdZ * nz) * this.speed;
+        if (velIntoKerb < 0) this.speed *= 0.62;
       }
     }
 
@@ -417,6 +792,16 @@ export class PlayerCar {
       this.taillightMat.color.set(this.headlightsOn ? '#c91b2b' : '#7a1922');
     }
 
+    // Rotate live interior steering wheel & refresh digital instrument cluster
+    if (this.steeringWheelGroup) {
+      this.steeringWheelGroup.rotation.z = -this.steerInputSmooth * 2.1;
+    }
+    this._dashUpdateAccum += dt;
+    if (this._dashUpdateAccum >= 0.08) {
+      this._dashUpdateAccum = 0;
+      this._renderDashCluster();
+    }
+
     this.syncTransform();
   }
 
@@ -441,10 +826,35 @@ export class PlayerCar {
     const mode = this.cameraModeIndex;
     const speedBoost = Math.min(1.6, Math.abs(this.speed) * 0.045);
 
+    // Show detailed Right-Hand-Drive cockpit interior ONLY when in forward Cockpit view!
+    const inForwardCockpit = mode === 2 && !this.isReversing;
+    this.setInteriorView(inForwardCockpit);
+
     let desiredPos;
     let desiredLook;
+    let rigidMount = false;
 
-    if (mode === 0) {
+    if (this.isReversing) {
+      if (mode === 2) {
+        // Cockpit Rear-View Reverse Camera mounted on rear trunk looking cleanly behind the rear bumper!
+        this.group.updateMatrixWorld(true);
+        const rearLocalPos = new THREE.Vector3(0, 1.12, -2.14);
+        const rearLocalLook = new THREE.Vector3(0, 0.22, -24.0);
+        desiredPos = this.bodyGroup.localToWorld(rearLocalPos);
+        desiredLook = this.bodyGroup.localToWorld(rearLocalLook);
+        rigidMount = true;
+      } else {
+        // Exterior Rear-View Reverse Camera: positioned ahead of hood looking cleanly backward over the car & rear path!
+        desiredPos = carPos
+          .clone()
+          .addScaledVector(fwd, 8.6)
+          .add(new THREE.Vector3(0, 3.25, 0));
+        desiredLook = carPos
+          .clone()
+          .addScaledVector(fwd, -26)
+          .add(new THREE.Vector3(0, 1.4, 0));
+      }
+    } else if (mode === 0) {
       // Chase camera: trails smoothly behind true car heading during 90° turns & 180° U-turns
       desiredPos = carPos
         .clone()
@@ -467,17 +877,13 @@ export class PlayerCar {
         .addScaledVector(fwd, 36)
         .add(new THREE.Vector3(0, 7.2, 0));
     } else if (mode === 2) {
-      // Bonnet / Hood view — rigidly mounted on the car ahead of the windshield (zero speed-lag clipping into cabin!)
-      const up = this.smoothNormal.clone();
-      const trueFwd = fwd.clone().addScaledVector(up, -fwd.dot(up)).normalize();
-      desiredPos = carPos
-        .clone()
-        .addScaledVector(trueFwd, 1.18)
-        .addScaledVector(up, 1.42);
-      desiredLook = desiredPos
-        .clone()
-        .addScaledVector(trueFwd, 40)
-        .addScaledVector(up, 1.8);
+      // Realistic Right-Hand-Drive Inside-Car Driver POV (natural seat distance behind steering wheel & wide windshield!)
+      this.group.updateMatrixWorld(true);
+      const eyeLocal = new THREE.Vector3(-0.34, 1.28, -0.19);
+      const lookLocal = new THREE.Vector3(-0.26, 1.15, 40.0);
+      desiredPos = this.bodyGroup.localToWorld(eyeLocal);
+      desiredLook = this.bodyGroup.localToWorld(lookLocal);
+      rigidMount = true;
     } else {
       // Scenic wide overview
       desiredPos = carPos
@@ -491,23 +897,25 @@ export class PlayerCar {
         .add(new THREE.Vector3(0, 3.8, 0));
     }
 
-    // Optional mouse drag / Q-E look around
+    // Optional mouse drag look around (supports looking high overhead to admire Moon & stars!)
     if (Math.abs(this.lookYawOffset) > 0.001 || Math.abs(this.lookPitchOffset) > 0.001) {
       const toLook = desiredLook.clone().sub(desiredPos);
       const dist = toLook.length();
       toLook.applyAxisAngle(new THREE.Vector3(0, 1, 0), this.lookYawOffset);
-      toLook.y += Math.sin(this.lookPitchOffset) * dist;
+      const horizDir = new THREE.Vector3(toLook.x, 0, toLook.z).normalize();
+      const pitchAxis = new THREE.Vector3().crossVectors(horizDir, new THREE.Vector3(0, 1, 0)).normalize();
+      toLook.applyAxisAngle(pitchAxis, this.lookPitchOffset).setLength(dist);
       desiredLook = desiredPos.clone().add(toLook);
     }
 
-    if (!this.cameraInitialized || mode === 2) {
-      // Bonnet view is rigidly attached to the vehicle so it never lags backward into the cabin at high speed
+    if (!this.cameraInitialized || rigidMount) {
+      // Rigidly mount Cockpit & Rear-View Reverse Camera directly to the car body (zero speed-lag clipping!)
       this.camPos.copy(desiredPos);
       this.camLook.copy(desiredLook);
       this.cameraInitialized = true;
     } else {
-      const posSmooth = 6.2;
-      const lookSmooth = 8.5;
+      const posSmooth = this.isReversing ? 8.2 : 6.2;
+      const lookSmooth = this.isReversing ? 11.0 : 8.5;
       this.camPos.lerp(desiredPos, 1 - Math.exp(-posSmooth * dt));
       this.camLook.lerp(desiredLook, 1 - Math.exp(-lookSmooth * dt));
     }

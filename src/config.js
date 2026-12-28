@@ -56,8 +56,8 @@ export function getCityLightDistribution(timingId) {
       };
     case 'late_night':
       return {
-        litFractionMean: 0.2, // 20% of city lights ON
-        litFractionStd: 0.04,
+        litFractionMean: 0.1, // 10% of city lights ON
+        litFractionStd: 0.02,
         windowEmissiveIntensity: 1.12,
         streetlightsOn: true,
         headlightsOn: true,
@@ -533,11 +533,13 @@ export const DESTINATION_ORDER = [
   'local_hill'
 ];
 
-export function computeTrafficProfile(timingId, destinationId) {
+export function computeTrafficProfile(timingId, destinationId = null) {
   const timing = TIMINGS[timingId];
-  const dest = DESTINATIONS[destinationId];
-  const density = Math.max(0.1, Math.min(1.35, timing.trafficBase * dest.trafficMultiplier));
-  const truckShare = Math.max(0.05, Math.min(0.78, timing.truckShare + dest.truckShift));
+  const dest = destinationId ? DESTINATIONS[destinationId] : null;
+  const trafficMult = dest ? dest.trafficMultiplier : 1.0;
+  const truckShift = dest ? dest.truckShift : 0.0;
+  const density = Math.max(0.1, Math.min(1.35, timing.trafficBase * trafficMult));
+  const truckShare = Math.max(0.05, Math.min(0.78, timing.truckShare + truckShift));
   const vehicleCount = Math.round(10 + density * 46);
 
   let levelText = 'Medium';

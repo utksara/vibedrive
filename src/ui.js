@@ -3,7 +3,6 @@
 import {
   CAR_PAINTS,
   DESTINATIONS,
-  DESTINATION_ORDER,
   TIMINGS,
   TIMING_ORDER,
   computeTrafficProfile
@@ -13,7 +12,6 @@ export class VibeUI {
   constructor(callbacks) {
     this.cb = callbacks;
     this.selectedTiming = 'dusk';
-    this.selectedDestination = 'hilltop_restaurant';
     this.selectedPaint = 'ivory';
     this.hudHidden = false;
     this.toastTimer = null;
@@ -22,7 +20,6 @@ export class VibeUI {
       menuOverlay: document.getElementById('menu-overlay'),
       menuAstroText: document.getElementById('menu-astro-text'),
       timingGrid: document.getElementById('timing-grid'),
-      destinationGrid: document.getElementById('destination-grid'),
       paintSwatches: document.getElementById('paint-swatches'),
       menuTrafficSummary: document.getElementById('menu-traffic-summary'),
       menuMusicSummary: document.getElementById('menu-music-summary'),
@@ -35,11 +32,15 @@ export class VibeUI {
       hudTaskBadge: document.getElementById('hud-task-badge'),
       hudDistance: document.getElementById('hud-distance'),
       hudRouteTitle: document.getElementById('hud-route-title'),
+      hudProgressTrack: document.getElementById('hud-progress-track'),
       hudProgressFill: document.getElementById('hud-progress-fill'),
       hudAstro: document.getElementById('hud-astro'),
       hudTraffic: document.getElementById('hud-traffic'),
+      hudGear: document.getElementById('hud-gear'),
       hudSpeed: document.getElementById('hud-speed'),
       hudCompass: document.getElementById('hud-compass'),
+      reverseCamOverlay: document.getElementById('reverse-cam-overlay'),
+      reverseGuidesSvg: document.getElementById('reverse-guides-svg'),
 
       btnHudMenu: document.getElementById('btn-hud-menu'),
       btnHudCamera: document.getElementById('btn-hud-camera'),
@@ -64,13 +65,28 @@ export class VibeUI {
       arrivalTitle: document.getElementById('arrival-title'),
       arrivalDesc: document.getElementById('arrival-desc'),
       returnTimingPills: document.getElementById('return-timing-pills'),
+      btnStepOut: document.getElementById('btn-step-out'),
       btnDriveHome: document.getElementById('btn-drive-home'),
+      btnKeepDriving: document.getElementById('btn-keep-driving'),
       btnArrivalMenu: document.getElementById('btn-arrival-menu'),
 
       homeOverlay: document.getElementById('home-overlay'),
       homeSummary: document.getElementById('home-summary'),
+      btnStepOutHome: document.getElementById('btn-step-out-home'),
+      btnKeepDrivingHome: document.getElementById('btn-keep-driving-home'),
       btnNewDrive: document.getElementById('btn-new-drive'),
-      btnDriveAgain: document.getElementById('btn-drive-again'),
+
+      walkHud: document.getElementById('walk-hud'),
+      walkPovBadge: document.getElementById('walk-pov-badge'),
+      walkCarDist: document.getElementById('walk-car-dist'),
+      walkLocationTitle: document.getElementById('walk-location-title'),
+      walkAstro: document.getElementById('walk-astro'),
+      walkCompass: document.getElementById('walk-compass'),
+      btnWalkPov: document.getElementById('btn-walk-pov'),
+      btnWalkEnterCar: document.getElementById('btn-walk-enter-car'),
+      btnWalkMenu: document.getElementById('btn-walk-menu'),
+      walkPromptPill: document.getElementById('walk-prompt-pill'),
+      walkPromptMain: document.getElementById('walk-prompt-main'),
 
       toast: document.getElementById('toast')
     };
@@ -100,27 +116,7 @@ export class VibeUI {
       this.el.timingGrid.appendChild(btn);
     }
 
-    // 2. 5 Destination Cards
-    this.el.destinationGrid.innerHTML = '';
-    for (const id of DESTINATION_ORDER) {
-      const d = DESTINATIONS[id];
-      const btn = document.createElement('button');
-      btn.className = `dest-card${id === this.selectedDestination ? ' selected' : ''}`;
-      btn.dataset.id = id;
-      btn.innerHTML = `
-        <div class="dest-zone">${d.zone}</div>
-        <div class="dest-name">${d.name}</div>
-        <div class="dest-sub">${d.subtitle}</div>
-        <div class="dest-meta">
-          <span>${d.distanceKm.toFixed(1)} km</span>
-          <span class="dest-traffic-tag"></span>
-        </div>
-      `;
-      btn.addEventListener('click', () => this.selectDestination(id));
-      this.el.destinationGrid.appendChild(btn);
-    }
-
-    // 3. Car Paint Swatches
+    // 2. Car Paint Swatches
     this.el.paintSwatches.innerHTML = '';
     for (const p of CAR_PAINTS) {
       const dot = document.createElement('button');
@@ -186,10 +182,16 @@ export class VibeUI {
       this.cb.onAudioFileDropped(file.name, buf);
     });
 
+    this.el.btnStepOut.addEventListener('click', () => this.cb.onStepOut());
+    this.el.btnStepOutHome.addEventListener('click', () => this.cb.onStepOut());
     this.el.btnDriveHome.addEventListener('click', () => this.cb.onStartDriveHome());
+    this.el.btnKeepDriving.addEventListener('click', () => this.cb.onKeepDriving());
+    this.el.btnKeepDrivingHome.addEventListener('click', () => this.cb.onKeepDriving());
     this.el.btnArrivalMenu.addEventListener('click', () => this.cb.onOpenMenu());
     this.el.btnNewDrive.addEventListener('click', () => this.cb.onOpenMenu());
-    this.el.btnDriveAgain.addEventListener('click', () => this.cb.onStartDrive());
+    this.el.btnWalkPov.addEventListener('click', () => this.cb.onToggleWalkPov());
+    this.el.btnWalkEnterCar.addEventListener('click', () => this.cb.onTryEnterCar());
+    this.el.btnWalkMenu.addEventListener('click', () => this.cb.onOpenMenu());
   }
 
   selectTiming(id) {
@@ -208,15 +210,6 @@ export class VibeUI {
     this.cb.onSelectTiming(id);
   }
 
-  selectDestination(id) {
-    this.selectedDestination = id;
-    this.el.destinationGrid.querySelectorAll('.dest-card').forEach((c) => {
-      c.classList.toggle('selected', c.dataset.id === id);
-    });
-    this._refreshSummaries();
-    this.cb.onSelectDestination(id);
-  }
-
   selectPaint(id) {
     this.selectedPaint = id;
     this.el.paintSwatches.querySelectorAll('.paint-dot').forEach((d) => {
@@ -227,36 +220,51 @@ export class VibeUI {
 
   _refreshSummaries() {
     const t = TIMINGS[this.selectedTiming];
-    const profile = computeTrafficProfile(this.selectedTiming, this.selectedDestination);
+    const profile = computeTrafficProfile(this.selectedTiming, null);
 
     this.el.menuTrafficSummary.textContent = `Traffic: ${profile.summary} (${t.name})`;
     const trackList = t.tracks.map((tr) => `${tr.title} — ${tr.artist}`).join('  ·  ');
     this.el.menuMusicSummary.textContent = `Radio: ${trackList}`;
-
-    // Update dynamic combined traffic tags on every destination card
-    this.el.destinationGrid.querySelectorAll('.dest-card').forEach((card) => {
-      const p = computeTrafficProfile(this.selectedTiming, card.dataset.id);
-      const tag = card.querySelector('.dest-traffic-tag');
-      if (tag) tag.textContent = p.summary.split(' · ')[0];
-    });
   }
 
   updateAstronomyReadout(astro) {
     const text = `Pune · ${astro.dateLabel} · ${astro.timeLabel} · ${astro.moon.summary}`;
+    const shortText = `${astro.dateLabel} · ${astro.timeLabel} · ${astro.moon.summary}`;
     this.el.menuAstroText.textContent = text;
-    this.el.hudAstro.textContent = `${astro.dateLabel} · ${astro.timeLabel} · ${astro.moon.phaseName} ${Math.round(astro.moon.illumination * 100)}%`;
+    this.el.hudAstro.textContent = shortText;
+    if (this.el.walkAstro) this.el.walkAstro.textContent = shortText;
   }
 
   showScreen(mode) {
     this.el.menuOverlay.classList.toggle('hidden', mode !== 'menu');
     this.el.arrivalOverlay.classList.toggle('hidden', mode !== 'arrived_destination');
     this.el.homeOverlay.classList.toggle('hidden', mode !== 'arrived_home');
+    this.el.walkHud.classList.toggle('hidden', mode !== 'walking');
 
     const showHud = mode === 'driving';
     this.el.hud.classList.toggle('hidden', !showHud || this.hudHidden);
     this.el.hudHiddenHint.classList.toggle('hidden', !showHud || !this.hudHidden);
     // Keep the static Pune minimap visible in bottom-left corner at ALL times during gameplay!
     this.el.minimapDock.classList.toggle('hidden', mode === 'menu');
+  }
+
+  updateWalkPovLabel(label) {
+    if (this.el.btnWalkPov) this.el.btnWalkPov.textContent = `POV: ${label}`;
+    if (this.el.walkPovBadge) this.el.walkPovBadge.textContent = `ON FOOT · ${label.toUpperCase()}`;
+  }
+
+  updateWalkingHud({ locationName, distToCarMeters, isNearCar, compass }) {
+    this.el.walkLocationTitle.textContent = `Exploring ${locationName}`;
+    this.el.walkCarDist.textContent = `${Math.round(distToCarMeters)} m from car`;
+    this.el.walkCompass.textContent = `Facing ${compass}`;
+    this.el.walkPromptPill.classList.toggle('near', isNearCar);
+    this.el.btnWalkEnterCar.classList.toggle('active', isNearCar);
+
+    if (isNearCar) {
+      this.el.walkPromptMain.innerHTML = 'Press <kbd>Enter</kbd> to get back in car';
+    } else {
+      this.el.walkPromptMain.innerHTML = `Walk back to your car (${Math.round(distToCarMeters)} m) &amp; press <kbd>Enter</kbd>`;
+    }
   }
 
   toggleHudVisibility(forceState = null) {
@@ -271,14 +279,91 @@ export class VibeUI {
     }
   }
 
-  updateDrivingHud({ task, destinationName, progress, remainingKm, speedKmh, compass, trafficSummary }) {
-    const isOutbound = task === 'to_destination';
-    this.el.hudTaskBadge.textContent = isOutbound ? 'TASK 1 / 2' : 'TASK 2 / 2';
-    this.el.hudRouteTitle.textContent = isOutbound
-      ? `Navigate → ${destinationName}`
-      : `${destinationName} → Home`;
-    this.el.hudDistance.textContent = `${remainingKm.toFixed(2)} km via GPS`;
-    this.el.hudProgressFill.style.width = `${Math.max(0, Math.min(100, progress * 100)).toFixed(1)}%`;
+  updateDrivingHud({
+    gpsTargetId,
+    destinationName,
+    currentRoadOrChowk,
+    nearbyParking,
+    nearestSpotName,
+    nearestSpotDistKm,
+    canStepOutHere,
+    progress,
+    remainingKm,
+    speedKmh,
+    gearLabel,
+    gearMaxKmh,
+    isReversing = false,
+    isCockpitReverse = false,
+    compass,
+    trafficSummary
+  }) {
+    if (nearbyParking) {
+      this.el.hudTaskBadge.textContent = nearbyParking.inside ? 'IN PARKING LOT · P' : 'PARKING AHEAD · P';
+      const parkTitle = nearbyParking.marathiName
+        ? `${nearbyParking.name} · ${nearbyParking.marathiName}`
+        : nearbyParking.name;
+      this.el.hudRouteTitle.textContent = nearbyParking.inside
+        ? `Slow down to park · ${parkTitle}`
+        : `Parking · ${parkTitle}`;
+      this.el.hudDistance.textContent = nearbyParking.inside
+        ? 'Open bays ahead'
+        : `${Math.round(nearbyParking.dist)} m to P`;
+      if (this.el.hudProgressTrack) this.el.hudProgressTrack.classList.add('hidden');
+    } else if (!gpsTargetId) {
+      if (canStepOutHere) {
+        this.el.hudTaskBadge.textContent = 'STOPPED · PRESS ENTER';
+        this.el.hudRouteTitle.textContent = `At ${nearestSpotName} · Enter to step out`;
+      } else if (currentRoadOrChowk) {
+        this.el.hudTaskBadge.textContent = currentRoadOrChowk.kind === 'chowk' ? 'चौक · CHAURAHA' : 'FREE DRIVE';
+        this.el.hudRouteTitle.textContent =
+          currentRoadOrChowk.kind === 'chowk' && currentRoadOrChowk.marathiName
+            ? `${currentRoadOrChowk.marathiName} · ${currentRoadOrChowk.name}`
+            : currentRoadOrChowk.name;
+      } else {
+        this.el.hudTaskBadge.textContent = 'FREE DRIVE';
+        this.el.hudRouteTitle.textContent = nearestSpotName
+          ? `Nearest · ${nearestSpotName}`
+          : 'Pune Open World · Drive Anywhere';
+      }
+      this.el.hudDistance.textContent =
+        nearestSpotName && nearestSpotDistKm !== null && nearestSpotDistKm !== undefined
+          ? nearestSpotDistKm < 0.06
+            ? `At ${nearestSpotName}`
+            : `${nearestSpotName} · ${nearestSpotDistKm.toFixed(2)} km`
+          : 'Click map pin for GPS';
+      if (this.el.hudProgressTrack) this.el.hudProgressTrack.classList.add('hidden');
+    } else if (gpsTargetId === 'home') {
+      this.el.hudTaskBadge.textContent =
+        currentRoadOrChowk?.kind === 'chowk'
+          ? currentRoadOrChowk.marathiName || currentRoadOrChowk.name.toUpperCase()
+          : 'GPS · HOME';
+      this.el.hudRouteTitle.textContent = destinationName
+        ? `${destinationName} → Home Parking`
+        : 'Navigate → Home Parking · घर';
+      this.el.hudDistance.textContent = `${remainingKm.toFixed(2)} km via GPS`;
+      if (this.el.hudProgressTrack) this.el.hudProgressTrack.classList.remove('hidden');
+      this.el.hudProgressFill.style.width = `${Math.max(0, Math.min(100, progress * 100)).toFixed(1)}%`;
+    } else {
+      this.el.hudTaskBadge.textContent =
+        currentRoadOrChowk?.kind === 'chowk'
+          ? currentRoadOrChowk.marathiName || currentRoadOrChowk.name.toUpperCase()
+          : 'GPS ROUTE';
+      this.el.hudRouteTitle.textContent = `Navigate → ${destinationName} Parking`;
+      this.el.hudDistance.textContent = `${remainingKm.toFixed(2)} km via GPS`;
+      if (this.el.hudProgressTrack) this.el.hudProgressTrack.classList.remove('hidden');
+      this.el.hudProgressFill.style.width = `${Math.max(0, Math.min(100, progress * 100)).toFixed(1)}%`;
+    }
+
+    if (this.el.hudGear && gearLabel) {
+      this.el.hudGear.textContent = isReversing ? 'R · REV' : `${gearLabel} · ${gearMaxKmh}`;
+      this.el.hudGear.classList.toggle('reversing', isReversing);
+    }
+    if (this.el.reverseCamOverlay) {
+      this.el.reverseCamOverlay.classList.toggle('hidden', !isReversing);
+    }
+    if (this.el.reverseGuidesSvg) {
+      this.el.reverseGuidesSvg.classList.toggle('hidden', !isCockpitReverse);
+    }
     this.el.hudSpeed.textContent = `${speedKmh}`;
     if (this.el.hudCompass && compass) this.el.hudCompass.textContent = compass;
     this.el.hudTraffic.textContent = `Traffic: ${trafficSummary}`;
@@ -329,17 +414,22 @@ export class VibeUI {
     }
   }
 
-  setArrivalInfo(destId) {
+  setArrivalInfo(destId, marathiName = '') {
     const d = DESTINATIONS[destId];
-    this.el.arrivalTitle.textContent = `Arrived · ${d.name}`;
-    this.el.arrivalDesc.textContent = `${d.subtitle}. Soak in the view — when ready, drive back home to complete Task 2.`;
+    this.el.arrivalTitle.textContent = marathiName
+      ? `Parked · ${d.name} (${marathiName})`
+      : `Parked · ${d.name}`;
+    this.el.arrivalDesc.textContent = `${d.subtitle}. Your car is safely parked in the bay — press Enter to step out and explore on foot, keep cruising, or drive home.`;
   }
 
-  setHomeCompleteInfo(destId, timingId) {
-    const d = DESTINATIONS[destId];
+  setHomeCompleteInfo(visitedIds, timingId) {
     const t = TIMINGS[timingId];
-    const roundKm = (d.distanceKm * 2).toFixed(1);
-    this.el.homeSummary.textContent = `Completed the ${roundKm} km scenic Pune round trip to ${d.name} (${t.name}).`;
+    const names = Array.from(visitedIds || [])
+      .map((id) => DESTINATIONS[id]?.name)
+      .filter(Boolean);
+    this.el.homeSummary.textContent = names.length
+      ? `Safely parked at Home after visiting ${names.join(', ')} on your ${t.name} scenic Pune drive.`
+      : `Safely parked at Home from your ${t.name} scenic Pune drive.`;
   }
 
   triggerBrowserFilePicker() {
