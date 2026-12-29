@@ -82,11 +82,15 @@ export class VibeUI {
       walkLocationTitle: document.getElementById('walk-location-title'),
       walkAstro: document.getElementById('walk-astro'),
       walkCompass: document.getElementById('walk-compass'),
+      btnWalkLift: document.getElementById('btn-walk-lift'),
+      btnWalkPray: document.getElementById('btn-walk-pray'),
       btnWalkPov: document.getElementById('btn-walk-pov'),
       btnWalkEnterCar: document.getElementById('btn-walk-enter-car'),
       btnWalkMenu: document.getElementById('btn-walk-menu'),
       walkPromptPill: document.getElementById('walk-prompt-pill'),
       walkPromptMain: document.getElementById('walk-prompt-main'),
+      liftCutscene: document.getElementById('lift-cutscene'),
+      liftCutsceneLabel: document.getElementById('lift-cutscene-label'),
 
       toast: document.getElementById('toast')
     };
@@ -189,6 +193,8 @@ export class VibeUI {
     this.el.btnKeepDrivingHome.addEventListener('click', () => this.cb.onKeepDriving());
     this.el.btnArrivalMenu.addEventListener('click', () => this.cb.onOpenMenu());
     this.el.btnNewDrive.addEventListener('click', () => this.cb.onOpenMenu());
+    this.el.btnWalkLift?.addEventListener('click', () => this.cb.onUseLift?.());
+    this.el.btnWalkPray?.addEventListener('click', () => this.cb.onPrayAtTemple?.());
     this.el.btnWalkPov.addEventListener('click', () => this.cb.onToggleWalkPov());
     this.el.btnWalkEnterCar.addEventListener('click', () => this.cb.onTryEnterCar());
     this.el.btnWalkMenu.addEventListener('click', () => this.cb.onOpenMenu());
@@ -253,14 +259,51 @@ export class VibeUI {
     if (this.el.walkPovBadge) this.el.walkPovBadge.textContent = `ON FOOT · ${label.toUpperCase()}`;
   }
 
-  updateWalkingHud({ locationName, distToCarMeters, isNearCar, compass }) {
-    this.el.walkLocationTitle.textContent = `Exploring ${locationName}`;
+  updateWalkingHud({
+    locationName,
+    distToCarMeters,
+    isNearCar,
+    compass,
+    nearTemple = false,
+    isPraying = false,
+    nearLift = null,
+    isRidingLift = false
+  }) {
+    this.el.walkLocationTitle.textContent = locationName.includes('·') ? locationName : `Exploring ${locationName}`;
     this.el.walkCarDist.textContent = `${Math.round(distToCarMeters)} m from car`;
     this.el.walkCompass.textContent = `Facing ${compass}`;
-    this.el.walkPromptPill.classList.toggle('near', isNearCar);
+    const hasLift = Boolean(nearLift) || isRidingLift;
+    this.el.walkPromptPill.classList.toggle('near', isNearCar && !nearTemple && !hasLift);
+    this.el.walkPromptPill.classList.toggle('temple', nearTemple || isPraying);
+    this.el.walkPromptPill.classList.toggle('lift', hasLift && !nearTemple && !isPraying);
     this.el.btnWalkEnterCar.classList.toggle('active', isNearCar);
+    if (this.el.btnWalkLift) {
+      this.el.btnWalkLift.classList.toggle('hidden', !hasLift);
+      this.el.btnWalkLift.textContent = isRidingLift
+        ? 'Lift Moving…'
+        : nearLift?.floor === 'ground'
+          ? 'Lift → 6th Floor (Enter)'
+          : 'Lift → Ground (Enter)';
+    }
+    if (this.el.btnWalkPray) {
+      this.el.btnWalkPray.classList.toggle('hidden', !nearTemple);
+      this.el.btnWalkPray.textContent = isPraying ? 'Praying…' : 'Pray at Temple (P)';
+    }
 
-    if (isNearCar) {
+    if (isRidingLift) {
+      this.el.walkPromptMain.innerHTML = 'Riding Sahyadri Heights Wing A Lift…';
+    } else if (isPraying) {
+      this.el.walkPromptMain.innerHTML = 'Praying at श्री पार्वती मंदिर · Parvati Temple — शुभं भवतु';
+    } else if (nearLift) {
+      this.el.walkPromptMain.innerHTML =
+        nearLift.floor === 'ground'
+          ? 'Press <kbd>Enter</kbd> to take Lift to 6th Floor · Flat 601 (Our House)'
+          : 'Press <kbd>Enter</kbd> to take Lift down to Ground Floor · Sahyadri Heights';
+    } else if (nearTemple) {
+      this.el.walkPromptMain.innerHTML = isNearCar
+        ? 'Press <kbd>P</kbd> to pray at Parvati Temple (श्री पार्वती मंदिर) · <kbd>Enter</kbd> to drive'
+        : 'Press <kbd>P</kbd> to pray at Parvati Temple (श्री पार्वती मंदिर)';
+    } else if (isNearCar) {
       this.el.walkPromptMain.innerHTML = 'Press <kbd>Enter</kbd> to get back in car';
     } else {
       this.el.walkPromptMain.innerHTML = `Walk back to your car (${Math.round(distToCarMeters)} m) &amp; press <kbd>Enter</kbd>`;
@@ -443,5 +486,29 @@ export class VibeUI {
     this.toastTimer = setTimeout(() => {
       this.el.toast.classList.add('hidden');
     }, 2600);
+  }
+
+  playLiftCutscene(label, onBlackout, onDone) {
+    const el = this.el.liftCutscene;
+    if (!el) {
+      onBlackout?.();
+      onDone?.();
+      return;
+    }
+    if (this.el.liftCutsceneLabel) this.el.liftCutsceneLabel.textContent = label;
+    el.classList.remove('hidden');
+    void el.offsetWidth;
+    el.classList.add('active');
+
+    setTimeout(() => {
+      onBlackout?.();
+      setTimeout(() => {
+        el.classList.remove('active');
+        setTimeout(() => {
+          el.classList.add('hidden');
+          onDone?.();
+        }, 300);
+      }, 240);
+    }, 320);
   }
 }

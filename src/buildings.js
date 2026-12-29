@@ -121,8 +121,8 @@ function createArchitecturalMaterials() {
       winBot: '#314456',
       litColors: ['#ffd48a', '#ffe6b5', '#ffbc6b', '#d9ecff'],
       varianceSign: -1.0,
-      roughness: 0.78,
-      metalness: 0.04
+      roughness: 0.92,
+      metalness: 0.0
     },
     // Residential 1: Classic Cream & Stone Pune Society High-Rise
     {
@@ -135,8 +135,8 @@ function createArchitecturalMaterials() {
       winBot: '#334659',
       litColors: ['#ffd891', '#ffebb8', '#ffc275', '#e2f0ff'],
       varianceSign: 0.35,
-      roughness: 0.76,
-      metalness: 0.05
+      roughness: 0.91,
+      metalness: 0.0
     },
     // Commercial 2: Modern Pune IT Park Blue-Silver Glass Curtain Wall Tower
     {
@@ -148,8 +148,8 @@ function createArchitecturalMaterials() {
       winBot: '#3a5f82',
       litColors: ['#dceeff', '#ebf5ff', '#cfe6ff', '#fff0d4'],
       varianceSign: -0.35,
-      roughness: 0.22,
-      metalness: 0.12
+      roughness: 0.74,
+      metalness: 0.04
     },
     // Commercial 3: Corporate Teal-Glass & Warm Bronze Curtain Wall Tower
     {
@@ -161,8 +161,8 @@ function createArchitecturalMaterials() {
       winBot: '#325463',
       litColors: ['#e3f0ff', '#fff1d6', '#cce4ff', '#f5f8ff'],
       varianceSign: 1.0,
-      roughness: 0.24,
-      metalness: 0.14
+      roughness: 0.76,
+      metalness: 0.04
     }
   ];
 
@@ -397,14 +397,15 @@ export class NativePuneBuildingSystem {
       color: '#2c4157',
       emissive: new THREE.Color('#cce6ff'),
       emissiveIntensity: 0.0,
-      roughness: 0.18,
-      metalness: 0.45
+      roughness: 0.72,
+      metalness: 0.06
     });
     this.residentialLobbyMat = new THREE.MeshStandardMaterial({
       color: '#524b44',
       emissive: new THREE.Color('#ffdca0'),
       emissiveIntensity: 0.0,
-      roughness: 0.7
+      roughness: 0.88,
+      metalness: 0.0
     });
 
     this.beaconMesh = null;
@@ -428,6 +429,8 @@ export class NativePuneBuildingSystem {
         if (Math.hypot(jx - 0, jz - -40) < 228) continue;
         if (Math.hypot(jx - 470, jz - 360) < 120) continue;
         if (Math.hypot(jx - 540, jz - -740) < 130) continue;
+        // Reserve clean gated compound + East-facing 6th-floor sunrise vista for Sahyadri Heights society!
+        if (jx > -78 && jx < 88 && jz > 652 && jz < 792) continue;
         if (landmarks.some((lm) => Math.hypot(jx - lm.x, jz - lm.z) < 60)) continue;
 
         const baseY = map.getHeightAt(jx, jz);
@@ -730,7 +733,7 @@ export class NativePuneBuildingSystem {
     );
     addInstancedBoxes(
       balconyRailings,
-      new THREE.MeshStandardMaterial({ color: '#616d7a', roughness: 0.45, metalness: 0.12 }),
+      new THREE.MeshStandardMaterial({ color: '#616d7a', roughness: 0.84, metalness: 0.04 }),
       (b) => [b.w, b.h, b.d]
     );
 

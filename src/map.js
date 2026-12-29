@@ -5,9 +5,43 @@
 import * as THREE from 'three';
 import itemsListRaw from './items_list.yaml?raw';
 
-export const WORLD_HALF_SIZE = 1350; // Covers [-1350, +1350] in X and Z (2.7 km x 2.7 km)
+export const WORLD_HALF_SIZE = 1350; // Legacy Pune core half-extent
+export const WORLD_BOUNDS = {
+  minX: -2250,
+  maxX: 1450,
+  minZ: -3250,
+  maxZ: 1350
+};
 export const ROAD_WIDTH = 18.0;
 export const LANE_OFFSET = 4.6; // Left-hand Indian lane offset from road centerline
+
+// Twin natural Lonavala mountain lakes nestled beside the Lonavala Highway & village lanes
+export const LONAVALA_LAKES = [
+  {
+    id: 'tungarli_lake',
+    name: 'Tungarli Lake',
+    marathiName: 'तुंगार्ली तलाव',
+    x: -1580,
+    z: -2070,
+    rx: 125,
+    rz: 110,
+    waterY: 25.4,
+    bedY: 22.0,
+    jetty: { x: -1695, z: -2070, yaw: Math.PI * 0.5 } // Wooden pier extending East from West shore!
+  },
+  {
+    id: 'bhushi_lake',
+    name: 'Bhushi Lake',
+    marathiName: 'भुशी तलाव',
+    x: -1110,
+    z: -2540,
+    rx: 120,
+    rz: 115,
+    waterY: 27.2,
+    bedY: 23.6,
+    jetty: { x: -1220, z: -2540, yaw: Math.PI * 0.5 } // Wooden pier overlooking Bhushi Lake!
+  }
+];
 
 // Parse `places:`, `roundabouts:` (named after Maharashtra historical figures + Marathi Devanagari + portraits) and `roads:` from src/items_list.yaml
 export function parseRoadAndRoundaboutCatalog(yamlText = itemsListRaw) {
@@ -107,8 +141,8 @@ export const MAP_NODES = {
     y: 44,
     z: -40,
     landmark: 'local_hill',
-    label: 'CITY HILL',
-    shortLabel: 'Local Hill View',
+    label: 'PARVATI HILL',
+    shortLabel: 'Parvati Temple & Hill',
     color: '#e08dac'
   },
   hilltop_restaurant: {
@@ -130,6 +164,16 @@ export const MAP_NODES = {
     label: 'WATERFALL',
     shortLabel: 'Sahyadri Waterfall',
     color: '#5bc0be'
+  },
+  lonavala: {
+    id: 'lonavala',
+    x: -1360,
+    y: 30,
+    z: -2320,
+    landmark: 'lonavala',
+    label: 'LONAVALA',
+    shortLabel: 'Lonavala Village',
+    color: '#63d2b4'
   },
 
   // === INTERSECTION JUNCTIONS ===
@@ -162,7 +206,18 @@ export const MAP_NODES = {
   hw_se_tip: { id: 'hw_se_tip', x: 860, y: 0, z: 1080, isHighwayNode: true },
   hw_e_mid: { id: 'hw_e_mid', x: 860, y: 0, z: -40, isHighwayNode: true },
   hw_e_ne: { id: 'hw_e_ne', x: 960, y: 0, z: -560, isHighwayNode: true },
-  hw_ne_tip: { id: 'hw_ne_tip', x: 1160, y: 2, z: -1080, isHighwayNode: true }
+  hw_ne_tip: { id: 'hw_ne_tip', x: 1160, y: 2, z: -1080, isHighwayNode: true },
+
+  // === 4. SAHYADRI MOUNTAIN TUNNEL & LONAVALA HILL VILLAGE ===
+  lon_tunnel_exit: { id: 'lon_tunnel_exit', x: -1140, y: 26, z: -1380, isHighwayNode: true, isLonavala: true },
+  lon_west_entry: { id: 'lon_west_entry', x: -1260, y: 28, z: -1840, isHighwayNode: true, isLonavala: true },
+  lon_north_end: { id: 'lon_north_end', x: -1480, y: 32, z: -2800, isHighwayNode: true, isLonavala: true },
+  // Smaller Lonavala village explorer lane nodes (hillside cottages & lakeshore loops)
+  lon_east_hill: { id: 'lon_east_hill', x: -940, y: 38, z: -2060, isLonavala: true },
+  lon_lake_sw: { id: 'lon_lake_sw', x: -1740, y: 27, z: -1960, isLonavala: true },
+  lon_lake_nw: { id: 'lon_lake_nw', x: -1760, y: 27, z: -2210, isLonavala: true },
+  lon_upper_se: { id: 'lon_upper_se', x: -920, y: 34, z: -2420, isLonavala: true },
+  lon_upper_ne: { id: 'lon_upper_ne', x: -940, y: 34, z: -2710, isLonavala: true }
 };
 
 // Bidirectional interconnected Pune road segments (style drives roadside aesthetics: hills, towers, canopy)
@@ -226,7 +281,25 @@ export const MAP_EDGES = [
   { id: 'hw_east_ne_m', from: 'hw_e_mid', to: 'hw_e_ne', style: 'highway', highwayId: 'east', width: 24, median: true },
   { id: 'hw_east_ne_tip', from: 'hw_e_ne', to: 'hw_ne_tip', style: 'highway', highwayId: 'east', width: 24, median: true },
   { id: 'e_em_hwem', from: 'j_east_mid', to: 'hw_e_mid', style: 'pune_corridor', width: 16, median: true },
-  { id: 'e_en_hwen', from: 'j_east_north', to: 'hw_e_ne', style: 'pune_corridor', width: 16, median: true }
+  { id: 'e_en_hwen', from: 'j_east_north', to: 'hw_e_ne', style: 'pune_corridor', width: 16, median: true },
+
+  // === 4. SAHYADRI MOUNTAIN TUNNEL (NW Highway end -> Lonavala Village!) ===
+  { id: 'hw_sahyadri_tunnel', from: 'hw_w_north', to: 'lon_tunnel_exit', style: 'tunnel', width: 24, median: true },
+
+  // === 5. LONAVALA VILLAGE HIGHWAY (~1,460m long — matches length of Pune town! Sparse dark-sky lights) ===
+  { id: 'hw_lon_1', from: 'lon_tunnel_exit', to: 'lon_west_entry', style: 'village_highway', width: 18, median: false },
+  { id: 'hw_lon_2', from: 'lon_west_entry', to: 'lonavala', style: 'village_highway', width: 18, median: false },
+  { id: 'hw_lon_3', from: 'lonavala', to: 'lon_north_end', style: 'village_highway', width: 18, median: false },
+
+  // === 6. SMALLER LONAVALA VILLAGE LANES (explore hillsides, bungalows & twin mountain lakes!) ===
+  { id: 'lon_lane_e1', from: 'lon_west_entry', to: 'lon_east_hill', style: 'village_lane', width: 10.5, median: false },
+  { id: 'lon_lane_e2', from: 'lon_east_hill', to: 'lonavala', style: 'village_lane', width: 10.5, median: false },
+  { id: 'lon_lane_w1', from: 'lon_west_entry', to: 'lon_lake_sw', style: 'village_lane', width: 10.5, median: false },
+  { id: 'lon_lane_w2', from: 'lon_lake_sw', to: 'lon_lake_nw', style: 'village_lane', width: 10.5, median: false },
+  { id: 'lon_lane_w3', from: 'lon_lake_nw', to: 'lonavala', style: 'village_lane', width: 10.5, median: false },
+  { id: 'lon_lane_n1', from: 'lonavala', to: 'lon_upper_se', style: 'village_lane', width: 10.5, median: false },
+  { id: 'lon_lane_n2', from: 'lon_upper_se', to: 'lon_upper_ne', style: 'village_lane', width: 10.5, median: false },
+  { id: 'lon_lane_n3', from: 'lon_upper_ne', to: 'lon_north_end', style: 'village_lane', width: 10.5, median: false }
 ];
 
 function hash2(x, z) {
@@ -339,6 +412,19 @@ export const PARKING_LOT_SPECS = [
     depth: 13.5,
     bayCount: 5,
     occupiedBays: [0, 4]
+  },
+  // Lonavala Hill Village — cozy village plaza parking lot right beside the cottages & lakes
+  {
+    id: 'lonavala',
+    label: 'LONAVALA PARKING',
+    x: -1392,
+    y: 30,
+    z: -2315,
+    yaw: -Math.PI * 0.5, // Entry from East (+X) village plaza; back curb on West (-X)
+    width: 20.5,
+    depth: 13.5,
+    bayCount: 5,
+    occupiedBays: [0, 4]
   }
 ];
 
@@ -352,6 +438,7 @@ export class StaticPuneMap {
     this.turnJunctions = [];
     this.parkingLots = [];
     this.parkingLotById = {};
+    this.lakes = LONAVALA_LAKES;
     this.buildingColliders = []; // Populated by world.js / buildings.js: OBB + AABB colliders
     this.climbableSurfaces = []; // Populated by world.js: 3D walkable/climbable boxes & cylinders
     this.catalog = parseRoadAndRoundaboutCatalog(itemsListRaw);
@@ -388,6 +475,8 @@ export class StaticPuneMap {
       else if (def.style === 'ghat_road') bend = def.id === 'e_nw_ghat' ? 42 : -36;
       else if (def.style === 'green_lane') bend = 22;
       else if (def.style === 'hill_west_city_east') bend = -18;
+      else if (def.style === 'village_lane') bend = 16;
+      else if (def.style === 'village_highway') bend = 12;
 
       const mid = new THREE.Vector3(
         (p0.x + p1.x) * 0.5 + perpX * bend,
@@ -583,16 +672,87 @@ export class StaticPuneMap {
       this.parkingLotById[spec.id] = lot;
     }
 
-    // Pre-bake fast 280x280 static heightfield + road-distance grid for O(1) 3D ground queries!
-    this.gridRes = 280;
-    this.gridSize = WORLD_HALF_SIZE * 2;
-    this.heightGrid = new Float32Array((this.gridRes + 1) * (this.gridRes + 1));
-    this.roadDistGrid = new Float32Array((this.gridRes + 1) * (this.gridRes + 1));
+    // Pre-bake fast 300x360 rectangular static heightfield + road-distance grid covering BOTH Pune & Lonavala!
+    this.bounds = WORLD_BOUNDS;
+    this.gridResX = 300;
+    this.gridResZ = 360;
+    this.gridSpanX = WORLD_BOUNDS.maxX - WORLD_BOUNDS.minX;
+    this.gridSpanZ = WORLD_BOUNDS.maxZ - WORLD_BOUNDS.minZ;
+    this.heightGrid = new Float32Array((this.gridResX + 1) * (this.gridResZ + 1));
+    this.roadDistGrid = new Float32Array((this.gridResX + 1) * (this.gridResZ + 1));
     this._bakeHeightfield();
+  }
+
+  isInsideLake(x, z, margin = 0) {
+    for (let i = 0; i < this.lakes.length; i++) {
+      const lk = this.lakes[i];
+      const nx = (x - lk.x) / (lk.rx + margin);
+      const nz = (z - lk.z) / (lk.rz + margin);
+      if (nx * nx + nz * nz <= 1.0) return lk;
+    }
+    return null;
   }
 
   _naturalHillHeight(x, z) {
     const n = fbm2D(x, z);
+
+    // === LONAVALA HILL-STATION VALLEY (Beyond the NW Sahyadri Mountain Tunnel, z < -1260) ===
+    if (z < -1200) {
+      // Smooth blend from Pune terrain into the elevated Sahyadri-Lonavala hill valley
+      const valleyCenterX = -1140 + Math.max(0, Math.min(1, (-1380 - z) / 1420)) * -340;
+      const distFromValleyAxis = Math.abs(x - valleyCenterX);
+
+      // Gentle lush undulating Lonavala valley floor (~26-34m elevation)
+      let lonH = 26.5 + Math.max(0, Math.min(1, (-1380 - z) / 1500)) * 5.5 + (n - 0.5) * 4.5;
+
+      // Dramatic Sahyadri hills framing BOTH East & West sides of the Lonavala valley!
+      if (distFromValleyAxis > 430) {
+        const dSide = Math.min(1, (distFromValleyAxis - 430) / 540);
+        const hillRise = Math.pow(dSide, 1.25) * 112 * (0.72 + n * 0.62);
+        const terrace = Math.sin(hillRise * 0.14) * 2.8;
+        lonH += hillRise + terrace;
+      }
+
+      // Northern Sahyadri mountain amphitheater closing the far end of Lonavala (z < -2860)
+      if (z < -2860) {
+        const dN = Math.min(1, (-2860 - z) / 380);
+        lonH += Math.pow(dN, 1.2) * 105 * (0.74 + n * 0.55);
+      }
+
+      // Prominent Sahyadri mountain barrier ridge right around the tunnel pass (z ≈ -1250), flanking the tunnel!
+      const dBarrier = Math.abs(z - -1250);
+      if (dBarrier < 220 && x < -420) {
+        const bT = Math.cos((dBarrier / 220) * Math.PI * 0.5);
+        lonH += bT * bT * 64 * (0.75 + n * 0.45);
+      }
+
+      // Carve TWO natural Lonavala mountain lake basins cleanly below waterY!
+      for (let i = 0; i < this.lakes.length; i++) {
+        const lk = this.lakes[i];
+        const rx = lk.rx + 28;
+        const rz = lk.rz + 28;
+        const ellip = Math.hypot((x - lk.x) / rx, (z - lk.z) / rz);
+        if (ellip < 1.15) {
+          const t = Math.max(0, Math.min(1, (1.15 - ellip) / 0.55));
+          const s = t * t * (3 - 2 * t);
+          lonH = lonH * (1 - s) + lk.bedY * s;
+        }
+      }
+
+      // Smooth blend with Pune height across z ∈ [-1380, -1200]
+      if (z > -1380) {
+        const blend = (-1200 - z) / 180;
+        const sb = blend * blend * (3 - 2 * blend);
+        const puneH = this._puneHillHeight(x, z, n);
+        return puneH * (1 - sb) + lonH * sb;
+      }
+      return lonH;
+    }
+
+    return this._puneHillHeight(x, z, n);
+  }
+
+  _puneHillHeight(x, z, n) {
     let h = 0;
 
     // 1. Continuous Sahyadri / Western Ghats ridge framing the entire West edge of Pune!
@@ -692,18 +852,22 @@ export class StaticPuneMap {
   }
 
   _bakeHeightfield() {
-    const N = this.gridRes;
-    const stride = N + 1;
-    for (let iz = 0; iz <= N; iz++) {
-      const z = -WORLD_HALF_SIZE + (iz / N) * this.gridSize;
-      for (let ix = 0; ix <= N; ix++) {
-        const x = -WORLD_HALF_SIZE + (ix / N) * this.gridSize;
+    const NX = this.gridResX;
+    const NZ = this.gridResZ;
+    const stride = NX + 1;
+    for (let iz = 0; iz <= NZ; iz++) {
+      const z = this.bounds.minZ + (iz / NZ) * this.gridSpanZ;
+      for (let ix = 0; ix <= NX; ix++) {
+        const x = this.bounds.minX + (ix / NX) * this.gridSpanX;
         const road = this._nearestRoadSample(x, z);
         const natH = this._naturalHillHeight(x, z);
 
-        // Smoothly carve/grade terrain onto roadbed within shoulder blend zone
-        const shoulder = road.halfW + 4;
-        const blendSpan = 42;
+        // Smoothly carve/grade terrain onto roadbed within shoulder blend zone.
+        // Inside the Sahyadri Tunnel corridor, carve wider (+/-36m) so terrain mesh triangles NEVER poke inside
+        // the concrete tunnel side walls — the sculpted 3D mountain arch shell seamlessly covers the tunnel exterior!
+        const inTunnelCorridor = x > -1205 && x < -1015 && z < -1095 && z > -1410;
+        const shoulder = inTunnelCorridor ? road.halfW + 26 : road.halfW + 4;
+        const blendSpan = inTunnelCorridor ? 52 : 42;
         let h;
         if (road.dist <= shoulder) {
           h = road.y;
@@ -723,12 +887,13 @@ export class StaticPuneMap {
   }
 
   _sampleGrid(grid, x, z) {
-    const N = this.gridRes;
-    const stride = N + 1;
-    const fx = ((x + WORLD_HALF_SIZE) / this.gridSize) * N;
-    const fz = ((z + WORLD_HALF_SIZE) / this.gridSize) * N;
-    const x0 = Math.max(0, Math.min(N - 1, Math.floor(fx)));
-    const z0 = Math.max(0, Math.min(N - 1, Math.floor(fz)));
+    const NX = this.gridResX;
+    const NZ = this.gridResZ;
+    const stride = NX + 1;
+    const fx = ((x - this.bounds.minX) / this.gridSpanX) * NX;
+    const fz = ((z - this.bounds.minZ) / this.gridSpanZ) * NZ;
+    const x0 = Math.max(0, Math.min(NX - 1, Math.floor(fx)));
+    const z0 = Math.max(0, Math.min(NZ - 1, Math.floor(fz)));
     const tx = Math.max(0, Math.min(1, fx - x0));
     const tz = Math.max(0, Math.min(1, fz - z0));
 

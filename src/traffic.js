@@ -23,9 +23,9 @@ const UP_AXIS = new THREE.Vector3(0, 1, 0);
 
 function createCarMesh(colorHex, headlightMat, taillightMat) {
   const g = new THREE.Group();
-  const paint = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.42, metalness: 0.22 });
-  const glass = new THREE.MeshStandardMaterial({ color: '#1b2432', roughness: 0.2, metalness: 0.4 });
-  const dark = new THREE.MeshStandardMaterial({ color: '#1d2026', roughness: 0.85 });
+  const paint = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.68, metalness: 0.08 });
+  const glass = new THREE.MeshStandardMaterial({ color: '#1b2432', roughness: 0.54, metalness: 0.1 });
+  const dark = new THREE.MeshStandardMaterial({ color: '#1d2026', roughness: 0.92 });
 
   const body = new THREE.Mesh(new THREE.BoxGeometry(1.82, 0.56, 4.15), paint);
   body.position.set(0, 0.58, 0);
@@ -56,10 +56,10 @@ function createCarMesh(colorHex, headlightMat, taillightMat) {
 
 function createTruckMesh(cabHex, cargoHex, headlightMat, taillightMat, amberMat) {
   const g = new THREE.Group();
-  const cabMat = new THREE.MeshStandardMaterial({ color: cabHex, roughness: 0.5, metalness: 0.15 });
-  const cargoMat = new THREE.MeshStandardMaterial({ color: cargoHex, roughness: 0.88 });
-  const glassMat = new THREE.MeshStandardMaterial({ color: '#1b2633', roughness: 0.25 });
-  const dark = new THREE.MeshStandardMaterial({ color: '#1a1c20', roughness: 0.9 });
+  const cabMat = new THREE.MeshStandardMaterial({ color: cabHex, roughness: 0.76, metalness: 0.05 });
+  const cargoMat = new THREE.MeshStandardMaterial({ color: cargoHex, roughness: 0.92, metalness: 0.0 });
+  const glassMat = new THREE.MeshStandardMaterial({ color: '#1b2633', roughness: 0.55, metalness: 0.08 });
+  const dark = new THREE.MeshStandardMaterial({ color: '#1a1c20', roughness: 0.94 });
 
   const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.45, 7.6), dark);
   chassis.position.set(0, 0.66, 0);
@@ -130,8 +130,12 @@ function sampleEdgeAt(edge, u, forward) {
 
 function computeLaneOffset(edge, isTruck, laneBias) {
   if (edge.width >= 22) {
-    // 6-lane divided highway (left carriageway spans -1.6m to -11.4m): trucks take outer slow lane, cars spread across fast/mid lanes!
+    // 6-lane divided highway & Sahyadri tunnel: trucks take outer slow lane, cars spread across fast/mid lanes!
     return isTruck ? -8.9 : -(3.4 + laneBias * 3.8);
+  }
+  if (edge.width <= 12) {
+    // Cozy narrow Lonavala village lane (10.5m wide): keep cleanly inside left half of lane!
+    return isTruck ? -2.6 : -(2.2 + laneBias * 0.6);
   }
   if (edge.width >= 17) {
     return isTruck ? -5.5 : -(3.3 + laneBias * 2.1);
@@ -299,8 +303,8 @@ export class TrafficSystem {
     this.clear();
     this.profile = computeTrafficProfile(timingId, destinationId);
 
-    // Spread traffic naturally across all city roads & the 3 expressways with safe initial spacing!
-    const count = Math.round(this.profile.vehicleCount * 1.7);
+    // Spread traffic naturally across all Pune roads, 3 expressways, Sahyadri tunnel & Lonavala village!
+    const count = Math.round(this.profile.vehicleCount * 1.9);
     const edges = map.edges;
 
     for (let i = 0; i < count; i++) {
@@ -639,9 +643,20 @@ export class TrafficSystem {
     for (let i = 0; i < count; i++) {
       const v = vehicles[i];
 
-      // 1. Determine base desired speed from road / highway / upcoming junction / active turn curve!
+      // 1. Determine base desired speed from road / highway / tunnel / Lonavala village lane!
       const isOnHighway = v.edge?.style === 'highway';
-      const roadCruiseSpeed = isOnHighway ? v.baseSpeed * (v.isTruck ? 1.32 : 1.42) : v.baseSpeed;
+      const isOnTunnel = v.edge?.style === 'tunnel';
+      const isOnVillageLane = v.edge?.style === 'village_lane';
+      const isOnVillageHw = v.edge?.style === 'village_highway';
+      const roadCruiseSpeed = isOnHighway
+        ? v.baseSpeed * (v.isTruck ? 1.32 : 1.42)
+        : isOnTunnel
+          ? v.baseSpeed * (v.isTruck ? 1.15 : 1.24)
+          : isOnVillageHw
+            ? v.baseSpeed * (v.isTruck ? 1.05 : 1.12)
+            : isOnVillageLane
+              ? v.baseSpeed * 0.68
+              : v.baseSpeed;
       let targetSpeed = roadCruiseSpeed;
       let approachingRb = null;
       let distToNode = Infinity;

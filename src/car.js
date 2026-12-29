@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import itemsListRaw from './items_list.yaml?raw';
 import { CAR_PAINTS, getCityLightDistribution } from './config.js';
-import { WORLD_HALF_SIZE } from './map.js';
+import { WORLD_BOUNDS } from './map.js';
 import { testObb2D } from './traffic.js';
 
 // Parse the `car:` -> `gears:` speed limit table directly from src/items_list.yaml
@@ -97,34 +97,67 @@ function createDashClusterTexture() {
   return { canvas, ctx, tex };
 }
 
-function createInfotainmentTexture() {
+function createVibeDriveStickerTexture() {
   const canvas = document.createElement('canvas');
-  canvas.width = 320;
-  canvas.height = 192;
+  canvas.width = 384;
+  canvas.height = 108;
   const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#0d1320';
-  ctx.fillRect(0, 0, 320, 192);
-  ctx.strokeStyle = 'rgba(111, 255, 233, 0.35)';
+
+  // Subtle, understated dark slate Pune bumper sticker beside the rear number plate
+  const bg = ctx.createLinearGradient(0, 0, 384, 108);
+  bg.addColorStop(0, '#1a1f2c');
+  bg.addColorStop(1, '#2b2438');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 384, 108);
+
+  ctx.strokeStyle = 'rgba(225, 206, 174, 0.55)';
   ctx.lineWidth = 4;
-  ctx.strokeRect(4, 4, 312, 184);
+  ctx.strokeRect(4, 4, 376, 100);
 
-  ctx.fillStyle = '#6fffe9';
-  ctx.font = '700 22px system-ui, -apple-system, sans-serif';
+  ctx.fillStyle = '#e8dec9';
+  ctx.font = '700 32px system-ui, -apple-system, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('VIBEDRIVE · PUNE', 160, 56);
+  ctx.fillText('VIBEDRIVE · PUNE', 192, 54);
 
-  ctx.fillStyle = '#c8d6eb';
-  ctx.font = '600 16px system-ui, -apple-system, sans-serif';
-  ctx.fillText('OPEN-WORLD SCENIC DRIVE', 160, 88);
-
-  for (let i = 0; i < 12; i++) {
-    const h = 14 + Math.sin(i * 0.9 + 0.5) * 18 + 18;
-    ctx.fillStyle = i % 2 === 0 ? '#f0a663' : '#6fffe9';
-    ctx.fillRect(46 + i * 19, 158 - h, 11, h);
-  }
+  ctx.fillStyle = '#bfa98a';
+  ctx.font = '600 18px system-ui, -apple-system, sans-serif';
+  ctx.fillText('SCENIC DRIVE · पुणे', 192, 84);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+function createNumberPlateTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 320;
+  canvas.height = 80;
+  const ctx = canvas.getContext('2d');
+
+  // Authentic Pune Maharashtra white HSRP number plate
+  ctx.fillStyle = '#ebedf0';
+  ctx.fillRect(0, 0, 320, 80);
+  ctx.strokeStyle = '#1d2129';
+  ctx.lineWidth = 5;
+  ctx.strokeRect(3, 3, 314, 74);
+
+  // Subtle blue IND strip on left edge
+  ctx.fillStyle = '#1b4a9c';
+  ctx.fillRect(6, 6, 32, 68);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '700 13px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('IND', 22, 56);
+
+  ctx.fillStyle = '#161920';
+  ctx.font = '800 36px ui-monospace, SFMono-Regular, monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('MH 12 VD 0411', 178, 53);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
   return tex;
 }
 
@@ -172,26 +205,26 @@ export class PlayerCar {
 
     this.paintMat = new THREE.MeshStandardMaterial({
       color: paint.hex,
-      roughness: 0.34,
-      metalness: 0.25
+      roughness: 0.64,
+      metalness: 0.08
     });
     const trimMat = new THREE.MeshStandardMaterial({
       color: '#252830',
-      roughness: 0.68,
-      metalness: 0.2
+      roughness: 0.86,
+      metalness: 0.04
     });
     const glassMat = new THREE.MeshStandardMaterial({
       color: '#192230',
-      roughness: 0.14,
-      metalness: 0.55
+      roughness: 0.48,
+      metalness: 0.12
     });
 
     const lowerBody = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.54, 4.35), this.paintMat);
     lowerBody.position.set(0, 0.58, 0);
 
-    const hood = new THREE.Mesh(new THREE.BoxGeometry(1.82, 0.2, 1.55), this.paintMat);
-    hood.position.set(0, 0.88, 1.25);
-    hood.rotation.x = 0.06;
+    const hood = new THREE.Mesh(new THREE.BoxGeometry(1.82, 0.2, 1.32), this.paintMat);
+    hood.position.set(0, 0.87, 1.48);
+    hood.rotation.x = 0.05;
 
     const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.54, 2.05), glassMat);
     cabin.position.set(0, 1.12, -0.22);
@@ -229,11 +262,11 @@ export class PlayerCar {
     const revR = revL.clone();
     revR.position.x = 0.46;
 
-    // Real dynamic headlight beam + ground-hugging asphalt projection pool
-    this.headlightSpot = new THREE.SpotLight('#ffe7be', 0, 135, Math.PI * 0.32, 0.7, 1.25);
-    this.headlightSpot.position.set(0, 0.9, 2.2);
+    // Real dynamic headlight beam with smooth physical falloff (no blinding close-range glare on poles/dividers!)
+    this.headlightSpot = new THREE.SpotLight('#ffe4b5', 0, 175, Math.PI * 0.36, 0.88, 1.42);
+    this.headlightSpot.position.set(0, 0.98, 2.25);
     this.headlightTarget = new THREE.Object3D();
-    this.headlightTarget.position.set(0, -0.3, 38);
+    this.headlightTarget.position.set(0, -0.25, 44);
     this.bodyGroup.add(this.headlightSpot, this.headlightTarget);
     this.headlightSpot.target = this.headlightTarget;
 
@@ -257,7 +290,7 @@ export class PlayerCar {
     const tireMat = new THREE.MeshStandardMaterial({ color: '#1b1d22', roughness: 0.9 });
     const hubGeo = new THREE.CylinderGeometry(0.18, 0.18, 0.28, 10);
     hubGeo.rotateZ(Math.PI / 2);
-    const hubMat = new THREE.MeshStandardMaterial({ color: '#9ba3ad', metalness: 0.6, roughness: 0.35 });
+    const hubMat = new THREE.MeshStandardMaterial({ color: '#9ba3ad', metalness: 0.18, roughness: 0.68 });
 
     this.frontWheelPivots = [];
     this.wheelMeshes = [];
@@ -278,6 +311,30 @@ export class PlayerCar {
       this.wheelMeshes.push(wheel);
     }
 
+    // Rear Pune MH-12 number plate + small understated "VIBEDRIVE · PUNE" sticker right beside it
+    const plateTex = createNumberPlateTexture();
+    const plateMat = new THREE.MeshStandardMaterial({
+      map: plateTex,
+      roughness: 0.72,
+      metalness: 0.04
+    });
+    const rearPlate = new THREE.Mesh(new THREE.PlaneGeometry(0.48, 0.12), plateMat);
+    rearPlate.position.set(0, 0.535, -2.184);
+    rearPlate.rotation.y = Math.PI;
+
+    const stickerTex = createVibeDriveStickerTexture();
+    const stickerMat = new THREE.MeshStandardMaterial({
+      map: stickerTex,
+      emissiveMap: stickerTex,
+      emissive: '#948b7e',
+      emissiveIntensity: 0.06,
+      roughness: 0.82,
+      metalness: 0.02
+    });
+    const rearSticker = new THREE.Mesh(new THREE.PlaneGeometry(0.38, 0.105), stickerMat);
+    rearSticker.position.set(-0.50, 0.535, -2.184);
+    rearSticker.rotation.y = Math.PI;
+
     this.bodyGroup.add(
       lowerBody,
       hood,
@@ -291,6 +348,8 @@ export class PlayerCar {
       tailBar,
       revL,
       revR,
+      rearPlate,
+      rearSticker,
       roadBeam
     );
   }
@@ -334,18 +393,14 @@ export class PlayerCar {
     clusterScreen.rotation.x = -0.14;
     this.cockpitGroup.add(binnacle, clusterScreen);
 
-    // 3. Center Infotainment Touchscreen (angled toward right-side driver!)
-    const infoBezel = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.17, 0.04), leatherMat);
-    infoBezel.position.set(0.06, 1.04, 0.54);
-    infoBezel.rotation.y = -0.14;
-    const infoTex = createInfotainmentTexture();
-    const infoScreen = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.25, 0.145),
-      new THREE.MeshBasicMaterial({ map: infoTex, color: '#bcc7d6' })
-    );
-    infoScreen.position.set(0.06, 1.04, 0.518);
-    infoScreen.rotation.y = Math.PI - 0.14;
-    this.cockpitGroup.add(infoBezel, infoScreen);
+    // 3. Sacred 3D Dashboard Ganpati Idol (Bappa) right at the center of the dashboard!
+    const ganpatiIdol = this._buildDashboardGanpati();
+    ganpatiIdol.position.set(0.02, 0.982, 0.57);
+    ganpatiIdol.scale.setScalar(1.14);
+    ganpatiIdol.rotation.y = Math.PI + 0.36; // Angled warmly toward the right-hand driver seat (-X, -Z)!
+    const cabinDomeLight = new THREE.PointLight('#ffe0b5', 0.52, 1.75, 1.5);
+    cabinDomeLight.position.set(-0.08, 1.38, 0.34);
+    this.cockpitGroup.add(ganpatiIdol, cabinDomeLight);
 
     // 4. Right-Hand-Drive Steering Column & Live Rotating 3D Steering Wheel (x = -0.36)!
     const column = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.048, 0.3, 10), dashMat);
@@ -409,6 +464,72 @@ export class PlayerCar {
     this.cockpitGroup.add(aPillarR, aPillarL, roofHeader, roofInner, mirrorStem, mirrorHousing, mirrorGlass, wiper1, wiper2);
     this.bodyGroup.add(this.cockpitGroup);
     this._renderDashCluster();
+  }
+
+  // Authentic Shrimant Dagdusheth Halwai Ganpati Dashboard Idol seated on a 3D teak-and-gold pedestal!
+  _buildDashboardGanpati() {
+    const g = new THREE.Group();
+
+    const teakMat = new THREE.MeshStandardMaterial({ color: '#2b1812', roughness: 0.72, metalness: 0.06 });
+    const velvetMat = new THREE.MeshStandardMaterial({ color: '#6b141c', roughness: 0.88, metalness: 0.02 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: '#cfa03c', roughness: 0.46, metalness: 0.36 });
+    const flameMat = new THREE.MeshBasicMaterial({ color: '#ffd985' });
+
+    // 1. 3D Carved Teakwood, Crimson Velvet & Antique-Gold Dashboard Pedestal (Asana)
+    const basePlinth = new THREE.Mesh(new THREE.CylinderGeometry(0.066, 0.074, 0.011, 24), teakMat);
+    basePlinth.position.y = 0.0055;
+    const goldTrim = new THREE.Mesh(new THREE.TorusGeometry(0.065, 0.0028, 8, 24), goldMat);
+    goldTrim.rotation.x = Math.PI / 2;
+    goldTrim.position.y = 0.011;
+    const cushion = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.061, 0.006, 20), velvetMat);
+    cushion.position.y = 0.013;
+    g.add(basePlinth, goldTrim, cushion);
+
+    // 2. Crisp High-Resolution Shrimant Dagdusheth Halwai Ganpati Murti (transparent alpha cutout + 3D relief depth!)
+    const loader = new THREE.TextureLoader();
+    const idolTex = loader.load('./idols/dagdusheth_ganpati.png');
+    idolTex.colorSpace = THREE.SRGBColorSpace;
+    idolTex.anisotropy = 8;
+
+    const idolGeo = new THREE.PlaneGeometry(0.168, 0.168);
+    const idolMat = new THREE.MeshStandardMaterial({
+      map: idolTex,
+      emissiveMap: idolTex,
+      emissive: '#f5d29c',
+      emissiveIntensity: 0.24,
+      transparent: true,
+      alphaTest: 0.08,
+      roughness: 0.56,
+      metalness: 0.1,
+      side: THREE.DoubleSide
+    });
+
+    // Front sculptural face + subtle 3D depth relief layers so the idol reads solidly even when free-looking!
+    const idolFront = new THREE.Mesh(idolGeo, idolMat);
+    idolFront.position.set(0, 0.097, 0.003);
+    const idolBackMat = new THREE.MeshStandardMaterial({
+      map: idolTex,
+      color: '#5a3a18',
+      transparent: true,
+      alphaTest: 0.12,
+      roughness: 0.65,
+      metalness: 0.25,
+      side: THREE.DoubleSide
+    });
+    const idolMid = new THREE.Mesh(idolGeo, idolBackMat);
+    idolMid.position.set(0, 0.097, -0.002);
+    const idolBack = new THREE.Mesh(idolGeo, idolBackMat);
+    idolBack.position.set(0, 0.097, -0.007);
+    g.add(idolFront, idolMid, idolBack);
+
+    // 3. Tiny 3D Brass Diya (Oil Lamp) resting on the front-right edge of the pedestal
+    const diyaBowl = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.007, 0.006, 12), goldMat);
+    diyaBowl.position.set(0.048, 0.014, 0.026);
+    const diyaFlame = new THREE.Mesh(new THREE.ConeGeometry(0.0032, 0.0095, 8), flameMat);
+    diyaFlame.position.set(0.048, 0.021, 0.026);
+    g.add(diyaBowl, diyaFlame);
+
+    return g;
   }
 
   setInteriorView(active) {
@@ -485,8 +606,8 @@ export class PlayerCar {
     const isNight = timingId === 'late_night';
     const isDark = isNight || timingId === 'early_morning' || timingId === 'dusk';
 
-    this.headlightSpot.intensity = !on ? 0 : isNight ? 185 : isDark ? 120 : 38;
-    this.beamConeMat.opacity = !on ? 0 : isNight ? 0.52 : isDark ? 0.36 : 0.14;
+    this.headlightSpot.intensity = !on ? 0 : isNight ? 128 : isDark ? 92 : 26;
+    this.beamConeMat.opacity = !on ? 0 : isNight ? 0.38 : isDark ? 0.28 : 0.1;
     for (const c of this.beamCones) c.visible = on;
     this.headlightMat.color.set(on ? '#fff6de' : '#c9c5bb');
     this.headlightsOn = on;
@@ -675,14 +796,17 @@ export class PlayerCar {
     let nextX = this.pos.x + fwdX * this.speed * dt;
     let nextZ = this.pos.z + fwdZ * this.speed * dt;
 
-    // Keep smoothly inside open-world map bounds
-    const maxCoord = WORLD_HALF_SIZE - 55;
-    if (nextX < -maxCoord || nextX > maxCoord) {
-      nextX = Math.max(-maxCoord, Math.min(maxCoord, nextX));
+    // Keep smoothly inside open-world Pune + Lonavala map bounds
+    const minX = WORLD_BOUNDS.minX + 55;
+    const maxX = WORLD_BOUNDS.maxX - 55;
+    const minZ = WORLD_BOUNDS.minZ + 55;
+    const maxZ = WORLD_BOUNDS.maxZ - 55;
+    if (nextX < minX || nextX > maxX) {
+      nextX = Math.max(minX, Math.min(maxX, nextX));
       this.speed *= 0.6;
     }
-    if (nextZ < -maxCoord || nextZ > maxCoord) {
-      nextZ = Math.max(-maxCoord, Math.min(maxCoord, nextZ));
+    if (nextZ < minZ || nextZ > maxZ) {
+      nextZ = Math.max(minZ, Math.min(maxZ, nextZ));
       this.speed *= 0.6;
     }
 

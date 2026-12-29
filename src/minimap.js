@@ -8,15 +8,15 @@ export class StaticPuneMinimap {
     this.map = map;
     this.onSelectLandmark = onSelectLandmark;
 
-    // Static North-Up bounding box covering all 6 Pune landmarks AND all 3 surrounding highways!
-    this.minX = -1260;
-    this.maxX = 1220;
-    this.minZ = -1200;
-    this.maxZ = 1140;
+    // Static North-Up bounding box covering Pune, all 3 highways, Sahyadri Tunnel & Lonavala Village!
+    this.minX = -2050;
+    this.maxX = 1280;
+    this.minZ = -3020;
+    this.maxZ = 1180;
 
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.width = 236;
-    this.height = 236;
+    this.height = 272;
     this.canvas.width = this.width * this.dpr;
     this.canvas.height = this.height * this.dpr;
     this.canvas.style.width = `${this.width}px`;
@@ -102,8 +102,8 @@ export class StaticPuneMinimap {
     ctx.lineWidth = 1;
     ctx.stroke();
 
-    // Green neighborhoods soft foliage tint
-    for (const [gx, gz, gr] of [[470, 360, 26], [540, -740, 28], [-940, -940, 32]]) {
+    // Green neighborhoods & Lonavala misty hill valley foliage tint
+    for (const [gx, gz, gr] of [[470, 360, 22], [540, -740, 24], [-940, -940, 26], [-1360, -2250, 44]]) {
       const gp = this.worldToMap(gx, gz);
       ctx.beginPath();
       ctx.arc(gp.x, gp.y, gr, 0, Math.PI * 2);
@@ -111,7 +111,23 @@ export class StaticPuneMinimap {
       ctx.fill();
     }
 
-    // 3. Static Pune Road Network + 3 Golden 6-Lane Highways + Chauraha Roundabout Rings
+    // Twin Lonavala Mountain Lakes (Tungarli Lake & Bhushi Lake) in crisp alpine turquoise!
+    if (this.map.lakes) {
+      const scaleX = (this.width - 36) / (this.maxX - this.minX);
+      const scaleZ = (this.height - 36) / (this.maxZ - this.minZ);
+      for (const lk of this.map.lakes) {
+        const lp = this.worldToMap(lk.x, lk.z);
+        ctx.beginPath();
+        ctx.ellipse(lp.x, lp.y, Math.max(3, lk.rx * scaleX), Math.max(3, lk.rz * scaleZ), 0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(56, 152, 186, 0.72)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(130, 218, 242, 0.55)';
+        ctx.lineWidth = 0.9;
+        ctx.stroke();
+      }
+    }
+
+    // 3. Static Pune Road Network + 3 Golden 6-Lane Highways + Sahyadri Tunnel + Lonavala Village Roads
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     for (const edge of this.map.edges) {
@@ -121,16 +137,24 @@ export class StaticPuneMinimap {
         if (idx === 0) ctx.moveTo(p.x, p.y);
         else ctx.lineTo(p.x, p.y);
       });
-      if (edge.style === 'highway') {
-        ctx.strokeStyle = 'rgba(244, 186, 86, 0.72)';
-        ctx.lineWidth = 4.6;
+      if (edge.style === 'tunnel') {
+        ctx.save();
+        ctx.setLineDash([3, 2.5]);
+        ctx.strokeStyle = '#ff9f43';
+        ctx.lineWidth = 4.2;
         ctx.stroke();
-        ctx.strokeStyle = 'rgba(255, 232, 168, 0.45)';
-        ctx.lineWidth = 1.1;
+        ctx.restore();
+      } else if (edge.style === 'highway' || edge.style === 'village_highway') {
+        ctx.strokeStyle = edge.style === 'highway' ? 'rgba(244, 186, 86, 0.75)' : 'rgba(224, 186, 112, 0.65)';
+        ctx.lineWidth = edge.style === 'highway' ? 3.8 : 3.0;
+        ctx.stroke();
+      } else if (edge.style === 'village_lane') {
+        ctx.strokeStyle = 'rgba(155, 206, 180, 0.45)';
+        ctx.lineWidth = 1.6;
         ctx.stroke();
       } else {
         ctx.strokeStyle = 'rgba(175, 188, 212, 0.34)';
-        ctx.lineWidth = edge.width >= 17 ? 3.2 : 2.2;
+        ctx.lineWidth = edge.width >= 17 ? 2.6 : 1.8;
         ctx.stroke();
       }
     }

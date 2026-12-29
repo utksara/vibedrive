@@ -916,6 +916,70 @@ body {
   box-shadow: 0 0 26px rgba(111, 255, 233, 0.25);
 }
 
+.walk-prompt-card.temple {
+  border-color: #ffb85c;
+  box-shadow: 0 0 28px rgba(255, 184, 92, 0.34);
+}
+
+.walk-prompt-card.temple .walk-prompt-main {
+  color: #ffe2ad;
+}
+
+.hud-chip.pray-chip {
+  border-color: rgba(255, 184, 92, 0.72);
+  background: rgba(232, 120, 32, 0.28);
+  color: #ffe6b8;
+}
+
+.hud-chip.pray-chip:hover {
+  background: rgba(232, 120, 32, 0.44);
+}
+
+.walk-prompt-card.lift {
+  border-color: #7ee3ff;
+  box-shadow: 0 0 28px rgba(126, 227, 255, 0.3);
+}
+
+.walk-prompt-card.lift .walk-prompt-main {
+  color: #c8f3ff;
+}
+
+.hud-chip.lift-chip {
+  border-color: rgba(126, 227, 255, 0.72);
+  background: rgba(34, 134, 178, 0.34);
+  color: #ddf8ff;
+}
+
+.hud-chip.lift-chip:hover {
+  background: rgba(34, 134, 178, 0.52);
+}
+
+.lift-cutscene {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: #040508;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.28s ease;
+}
+
+.lift-cutscene.active {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.lift-cutscene-label {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(242, 224, 192, 0.9);
+}
+
 .walk-prompt-main {
   font-size: 14px;
   font-weight: 600;

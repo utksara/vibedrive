@@ -105,6 +105,10 @@ class VibeDriveGame {
       },
       stepOutOfCar: () => this.stepOutOfCar(),
       tryEnterCar: () => this.tryEnterCar(),
+      prayAtTemple: () => this.prayAtTemple(),
+      getParvatiShrine: () => this.world.parvatiShrine,
+      useSahyadriLift: () => this.useSahyadriLift(),
+      getSahyadriLift: () => this.world.sahyadriLift,
       moveWalker: (x, z, yaw = null, y = null) => {
         this.walker.animState = 'none';
         this.walker.climbState = null;
@@ -192,6 +196,17 @@ class VibeDriveGame {
         playerHeadlightsOn: this.player.headlightsOn,
         playerHeadlightIntensity: this.player.headlightSpot.intensity
       }),
+      getLonavalaStats: () => ({
+        ...this.world.lonavalaStats,
+        lonavalaHighwayMeters: Math.round(
+          this.map.edges
+            .filter((e) => e.style === 'village_highway')
+            .reduce((s, e) => s + e.length, 0)
+        ),
+        lonavalaLaneCount: this.map.edges.filter((e) => e.style === 'village_lane').length,
+        lonavalaStreetlights: this.world.streetBulbPositions.filter((p) => p.z < -1380).length,
+        puneStreetlights: this.world.streetBulbPositions.filter((p) => p.z >= -1380).length
+      }),
       getTrafficSnapshot: () =>
         this.traffic.vehicles.map((v, idx) => ({
           idx,
@@ -228,6 +243,11 @@ class VibeDriveGame {
         walkerVy: this.walker.vy,
         walkerGrounded: this.walker.isGrounded,
         walkerClimbing: Boolean(this.walker.climbState),
+        walkerPraying: this.walker.isPraying(),
+        walkerNearTemple: this.isWalkerNearParvatiTemple(),
+        walkerNearLift: this.getNearbySahyadriLift(),
+        walkerRidingLift: this.walker.isRidingLift(),
+        walkerZone: this.world?.getSahyadriZoneName?.(this.walker.pos.x, this.walker.pos.y, this.walker.pos.z) || null,
         walkerSurface: this.walker.standingSurface?.label || 'ground',
         climbableSurfaceCount: this.map.climbableSurfaces?.length || 0,
         walkerNearCar: this.walker.isNearCar(this.player),
@@ -264,7 +284,7 @@ class VibeDriveGame {
       62,
       window.innerWidth / window.innerHeight,
       0.12,
-      3600
+      4800
     );
 
     this.composer = new EffectComposer(this.renderer);
@@ -320,6 +340,8 @@ class VibeDriveGame {
       onKeepDriving: () => this.keepDriving(),
       onStepOut: () => this.stepOutOfCar(),
       onTryEnterCar: () => this.tryEnterCar(),
+      onUseLift: () => this.useSahyadriLift(),
+      onPrayAtTemple: () => this.prayAtTemple(),
       onToggleWalkPov: () => {
         this.walker.toggleViewMode();
         const lbl = this.walker.getViewModeLabel();
@@ -450,7 +472,11 @@ class VibeDriveGame {
         }
         if (this.mode === 'walking') {
           e.preventDefault();
-          this.tryEnterCar();
+          if (this.getNearbySahyadriLift()) {
+            this.useSahyadriLift();
+          } else {
+            this.tryEnterCar();
+          }
           return;
         }
       }
@@ -464,6 +490,8 @@ class VibeDriveGame {
         const lbl = this.walker.getViewModeLabel();
         this.ui.updateWalkPovLabel(lbl);
         this.ui.showToast(`Walk POV: ${lbl}`);
+      } else if (e.code === 'KeyP' && this.mode === 'walking') {
+        this.prayAtTemple();
       } else if (e.code === 'KeyG' && this.mode === 'driving') {
         this.show3DGpsLine = !this.show3DGpsLine;
         this.ui.updateGpsLineLabel(this.show3DGpsLine);
@@ -850,6 +878,75 @@ class VibeDriveGame {
     return true;
   }
 
+  isWalkerNearParvatiTemple() {
+    const shrine = this.world?.parvatiShrine;
+    if (!shrine || this.mode !== 'walking') return false;
+    const d = Math.hypot(this.walker.pos.x - shrine.centerX, this.walker.pos.z - shrine.centerZ);
+    return d <= shrine.radius;
+  }
+
+  prayAtTemple() {
+    if (this.mode !== 'walking' || this.walker.isAnimating()) return false;
+    const shrine = this.world?.parvatiShrine;
+    if (!shrine) return false;
+    if (!this.isWalkerNearParvatiTemple()) {
+      this.ui.showToast('Walk up the Parvati Temple steps atop City Hill to pray');
+      return false;
+    }
+    this.walker.startPrayer(shrine.x, shrine.z);
+    this.world.triggerTemplePrayer();
+    this.radio.playTemplePrayerBell();
+    this.ui.showToast('Praying at श्री पार्वती मंदिर · Parvati Temple — शुभं भवतु');
+    return true;
+  }
+
+  getNearbySahyadriLift() {
+    const lift = this.world?.sahyadriLift;
+    if (!lift || this.mode !== 'walking') return null;
+    const dg = Math.hypot(this.walker.pos.x - lift.ground.x, this.walker.pos.z - lift.ground.z);
+    if (dg <= lift.radius && Math.abs(this.walker.pos.y - lift.ground.y) < 3.0) {
+      return { floor: 'ground', targetFloor: 'sixth', label: 'Lift to 6th Floor (Flat 601)' };
+    }
+    const d6 = Math.hypot(this.walker.pos.x - lift.sixth.x, this.walker.pos.z - lift.sixth.z);
+    if (d6 <= (lift.sixth.radius || lift.radius) && Math.abs(this.walker.pos.y - lift.sixth.y) < 3.0) {
+      return { floor: 'sixth', targetFloor: 'ground', label: 'Lift to Ground Floor' };
+    }
+    return null;
+  }
+
+  useSahyadriLift() {
+    if (this.mode !== 'walking' || this.walker.isAnimating() || this.liftCutsceneActive) return false;
+    const near = this.getNearbySahyadriLift();
+    const lift = this.world?.sahyadriLift;
+    if (!near || !lift) {
+      this.ui.showToast('Walk to the Wing A Lift Lobby (right of Sahyadri Heights entrance) to take the lift');
+      return false;
+    }
+    const goingUp = near.floor === 'ground';
+    const dest = goingUp ? lift.sixth : lift.ground;
+    this.liftCutsceneActive = true;
+    this.radio.playElevatorChime(goingUp);
+    const label = goingUp
+      ? 'Wing A Lift · Floor 6 · Flat 601 (Our House)'
+      : 'Wing A Lift · Ground Floor · Sahyadri Heights';
+    this.ui.playLiftCutscene(
+      label,
+      () => {
+        this.walker.teleportToLiftFloor(dest.exitX, dest.y, dest.exitZ, dest.exitYaw);
+        this.walker.updateCamera(this.camera, 0.016);
+      },
+      () => {
+        this.liftCutsceneActive = false;
+        this.ui.showToast(
+          goingUp
+            ? '6th Floor · Flat 601 (1-BHK with East-Facing Balcony · Welcome Home!)'
+            : 'Ground Floor · Sahyadri Heights Society'
+        );
+      }
+    );
+    return true;
+  }
+
   startDriveHome(autoFaceRoute = true) {
     this.walker.setVisible(false);
     if (document.pointerLockElement === this.canvas) {
@@ -1080,11 +1177,20 @@ class VibeDriveGame {
       this.traffic.update(dt, this.map, this.player);
       this.walker.updateCamera(this.camera, dt);
 
+      const liveZone = this.world?.getSahyadriZoneName?.(
+        this.walker.pos.x,
+        this.walker.pos.y,
+        this.walker.pos.z
+      );
       this.ui.updateWalkingHud({
-        locationName: this.walkLocationName,
+        locationName: liveZone || this.walkLocationName,
         distToCarMeters: this.walker.distanceToCar(this.player),
         isNearCar: this.walker.isNearCar(this.player),
-        compass: this.walker.getCompassLabel()
+        compass: this.walker.getCompassLabel(),
+        nearTemple: this.isWalkerNearParvatiTemple(),
+        isPraying: this.walker.isPraying(),
+        nearLift: this.getNearbySahyadriLift(),
+        isRidingLift: Boolean(this.liftCutsceneActive || this.walker.isRidingLift())
       });
 
       const wfNode = this.map.nodes.waterfall;

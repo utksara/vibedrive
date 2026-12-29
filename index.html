@@ -184,6 +184,12 @@
       </div>
 
       <div class="hud-top-right">
+        <button id="btn-walk-lift" class="hud-chip lift-chip hidden" title="Take Lift (Enter)">
+          Take Lift (Enter)
+        </button>
+        <button id="btn-walk-pray" class="hud-chip pray-chip hidden" title="Pray at Parvati Temple (P)">
+          Pray at Temple (P)
+        </button>
         <button id="btn-walk-pov" class="hud-chip" title="Toggle 3rd-Person / 1st-Person Human POV (C)">
           POV: 3rd Person
         </button>
@@ -199,7 +205,7 @@
             Press <kbd>Enter</kbd> to get back in car &amp; drive home
           </div>
           <div class="walk-prompt-sub">
-            WASD Walk · Space Jump / Climb · Shift Jog · Click/Drag Mouse or Q/E Look · C Switch POV
+            WASD Walk · Space Jump/Climb · Shift Jog · Enter Car/Lift · P Pray (Temple) · Mouse/QE Look · C POV
           </div>
         </div>
       </div>
@@ -248,6 +254,10 @@
           <button id="btn-new-drive" class="btn-secondary">Change Time / Menu</button>
         </div>
       </div>
+    </div>
+
+    <div id="lift-cutscene" class="lift-cutscene hidden">
+      <div id="lift-cutscene-label" class="lift-cutscene-label">Wing A Lift · Floor 6 · Flat 601</div>
     </div>
 
     <div id="toast" class="toast hidden"></div>

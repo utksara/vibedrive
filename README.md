@@ -12,13 +12,23 @@ An aesthetic 3D scenic car driving game inspired by the roads of **Pune, India**
 1. **Task 1 / 2 — Home to Destination**: Choose your timing and Pune destination, drive along the hill-and-towers corridor, and pull into the arrival plaza.
 2. **Task 2 / 2 — Destination to Home**: Enjoy the scenic arrival view (optionally switch timing for the return drive), then drive back home to complete the round trip.
 
-## Destinations
+## Home & Destinations
 
-1. **Hilltop Restaurant** *(Edge of City)* — Climbs past high-rises onto a ridge terrace overlooking Pune.
-2. **Sahyadri Waterfall** *(Outskirts of City)* — Leaves the city into misty ghat curves ending at a cascading multi-tier waterfall.
+- **Home · Sahyadri Heights (`घर · सह्याद्री हाईट्स`)** — Complete Pune gated residential society with a full perimeter compound wall, security guard cabin, continuous terracotta walking/jogging track, landscaped society garden (octagonal gazebo, stone fountain, benches, flowerbeds & trees), companion Wing B tower, and **Wing A** right beside the entrance. Walk to the Wing A Lift Lobby and press `Enter` (blackout lift cutscene) to enter your spacious **30×30 ft 6th-floor 1-BHK house (Flat 601)** featuring a Living Room (`30×15 ft`), Bedroom (`15×15 ft`), Kitchen (`15×7.5 ft`), Bathroom (`15×7.5 ft`), and an open **East-facing 6th-floor balcony** overlooking Pune.
+1. **Hilltop Restaurant** *(Edge of City)* — Climbs past high-rises onto a ridge terrace overlooking Pune with climbable stone stairs and terrace deck.
+2. **Sahyadri Waterfall** *(Outskirts of City)* — Leaves the city into misty ghat curves ending at a cascading multi-tier waterfall and climbable basalt boulders.
 3. **Green Neighborhood Cafe (Nearby)** — Shorter drive into a rain-tree & gulmohar canopy lane.
 4. **Green Neighborhood Cafe (Opposite Side of City)** — Full cross-city skyline cruise to a far-side botanical glasshouse cafe.
-5. **Local Hill with City View** *(Middle of City)* — Vetal Tekdi-inspired ascent surrounded by a 360° vista of 10–24 floor towers.
+5. **Parvati Temple · City Hill (`श्री पार्वती मंदिर`)** *(Middle of City)* — Hilltop ascent crowned by a Peshwa-era Parvati Temple featuring climbable stone steps, open pillared Sabhamandap, Garbhagriha sanctum (Shivalinga, Devi Parvati, and Lord Ganesha with brass Samai oil lamps), tiered Maratha-Nagara Shikhara with golden Kalash and saffron Bhagwa flag, hanging brass Ghanta bell, Deepmal lamp tower, and interactive praying (`P`) surrounded by a 360° vista of Pune.
+6. **Lonavala Hill Village** *(Beyond NW Highway Tunnel)* — Enter the 267 m Sahyadri Mountain Tunnel at the northwest end of the West Edge Expressway (NH-48) to emerge into a 1.46 km hill-station valley with pitched-roof bungalows, twin alpine lakes (Tungarli Lake & Bhushi Lake) with climbable wooden jetties, smaller explorer lanes, and sparse streetlights for darker starry nights.
+
+## Highways & City Road Network
+
+- **South Bypass Highway (NH-65)**: 6-lane divided expressway running East to West along the southern edge of Pune.
+- **West Edge Expressway (NH-48)**: 6-lane western foothill expressway heading North (into the Sahyadri Mountain Tunnel to Lonavala) and South-West.
+- **East Edge Expressway (NH-753F)**: 6-lane eastern skyline expressway heading North-East and South.
+- **9 Maharashtra Heritage Roundabouts (Chaurahas)**: Named after historical icons of Maharashtra with bilingual Marathi (Devanagari) + English plaques, framed portraits, and high-mast streetlights.
+- **Dedicated 3D Parking Lots**: Paved 5-bay parking lots with Marathi/English signage at Home and every destination.
 
 ## Timings, Traffic & Curated Radio
 
@@ -41,20 +51,38 @@ Traffic density and vehicle mix dynamically combine both **timing** and **destin
 
 ## Controls
 
-- `W / S` or `Up / Down` — Accelerate / Brake & Reverse
+- `W / S` or `Up / Down` — Accelerate / Brake & Reverse (automatically enables Rear View camera & reverse lamps)
 - `A / D` or `Left / Right` — Full 3D Manual Steering & U-Turns (zero auto-steer)
-- `Space` — Handbrake
-- **Bottom-Left Static Pune Map** — Always visible; click any of the 6 landmark pins anytime during gameplay to navigate a new live GPS route
+- `Shift + Up / Down` — Shift 5-Speed Gearbox (`G1: 20`, `G2: 40`, `G3: 60`, `G4: 80`, `G5: 120` km/h)
+- `Space` — Handbrake (while driving) / Jump & Climb Ledges (while on foot)
+- **Bottom-Left Static Map** — Always visible (Pune, 3 highways, Sahyadri Tunnel & Lonavala Village); click any landmark pin anytime to toggle a live 3D GPS route
 - `G` — Toggle 3D glowing GPS guide ribbon on asphalt
-- `C` — Cycle Camera (Chase, Low Cinematic, Bonnet, Scenic)
+- `C` — Cycle Camera (Chase, Low Cinematic, Inside-Car RHD Cockpit with center Shrimant Dagdusheth Halwai Ganpati dashboard idol, Scenic) / Toggle 3rd-Person & 1st-Person on foot
 - `Mouse Drag` — Free-look around the sky, Moon, stars & Pune skyline
-- `X` — Toggle Speed Cruise (holds 60 km/h while you steer manually)
+- `X` — Toggle Speed Cruise (respects current gear speed limit while you steer manually)
 - `[` / `]` — Previous / Next Radio Track
 - `M` / `-` / `+` — Mute / Volume Down / Volume Up
-- `H` — Minimal HUD (keeps bottom-left Pune Map visible)
-- `Enter` *(on arrival)* — Step out of car to explore on foot in First-Person Human POV (`WASD` walk, `Shift` jog, Click/Drag mouse or `Q/E` to look around); walk back near your parked car and press `Enter` to get back in and continue the Drive Home session
+- `H` — Minimal HUD (keeps bottom-left Map visible)
+- `Enter` *(when parked / stopped)* — Step out of car to explore on foot (`WASD` walk, `Space` jump & climb onto cars, decks, temple steps, jetties, boulders & roundabouts, `Shift` jog, Click/Drag mouse or `Q/E` to look around); walk back near your parked car and press `Enter` to board and drive
+- `P` *(on foot at Parvati Temple)* — Pray at `श्री पार्वती मंदिर` (Namaste folded-hands pose, swinging brass temple bell chime + Tanpura drone, and golden aarti glow)
+- `Enter` *(on foot at Sahyadri Heights Wing A Lift)* — Fade-to-black lift cutscene between Ground Floor Lobby and your 6th-Floor 1-BHK Flat 601 (East-facing balcony)
 - `Esc` — Exit mouse look / Trip Menu
 - `F11` — Fullscreen
+
+## Memory Footprint
+
+Measured live on the packaged Electron binary (`vibedrive-linux-x64/vibedrive`) with the full 3D open world actively rendering (Windows `VibeDrive.exe` Task Manager working set sits in the same ~350–450 MB range; enabling In-App YouTube adds ~150–250 MB for the secondary Chromium player process):
+
+| Update | Unique RAM (PSS) | Private Dirty | Sum RSS (6 Procs) | Breakdown (PSS) |
+| :--- | :--- | :--- | :--- | :--- |
+| **Pune Open World + 3 Highways + Anti-Glare & Night Hill Scatter** *(2026-12-29)* | **381.8 MB** | 140.5 MB | 608.4 MB | GPU `198.1 MB`, Main `72.2 MB`, Renderer `61.9 MB`, Helpers `49.5 MB` |
+| **Sahyadri NW Highway Tunnel + Lonavala Village (168 Houses, 2 Lakes, 1.46 km Highway & 8 Lanes)** *(2026-12-29)* | **381.5 MB** | 147.3 MB | 608.3 MB | GPU `179.1 MB`, Renderer `81.0 MB`, Main `70.9 MB`, Helpers `50.5 MB` |
+| **Daylight White Moon Optical Fix** *(2026-12-29)* | **382.8 MB** | 146.9 MB | 610.6 MB | GPU `180.2 MB`, Renderer `80.8 MB`, Main `71.7 MB`, Helpers `50.1 MB` |
+| **Parvati Temple (Interactive Prayer) + Cockpit Dagdusheth Ganpati Idol + Rear Bumper Sticker** *(2026-12-30)* | **350.5 MB** | 119.5 MB | 574.5 MB | GPU `145.7 MB`, Renderer `81.5 MB`, Main `72.8 MB`, Helpers `50.6 MB` |
+| **Sahyadri Heights Gated Society (Boundary, Garden, Walking Track) + Wing A Lift Cutscene + 6th-Floor 1-BHK Flat 601 (East Balcony)** *(2026-12-30)* | **385.0 MB** | 149.0 MB | 612.0 MB | GPU `179.7 MB`, Renderer `82.9 MB`, Main `72.0 MB`, Helpers `50.4 MB` |
+| **Compact 20×20 ft Flat 601 Floorplan (Living 20×10, Bedroom 10×10, Kitchen 10×5, Bathroom 10×5 ft)** *(2026-12-30)* | **385.0 MB** | 148.2 MB | 611.5 MB | GPU `180.8 MB`, Renderer `81.9 MB`, Main `72.0 MB`, Helpers `50.2 MB` |
+| **Enter Key Binding for Wing A Lift** *(2026-12-30)* | **351.5 MB** | 120.8 MB | 575.9 MB | GPU `145.2 MB`, Renderer `83.5 MB`, Main `72.4 MB`, Helpers `50.4 MB` |
+| **Spacious 30×30 ft Flat 601 Floorplan (Living 30×15, Bedroom 15×15, Kitchen 15×7.5, Bathroom 15×7.5 ft)** *(2026-12-30)* | **384.1 MB** | 147.2 MB | 611.4 MB | GPU `180.4 MB`, Renderer `81.3 MB`, Main `71.7 MB`, Helpers `50.7 MB` |
 
 ## Development
 

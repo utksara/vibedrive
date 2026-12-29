@@ -42,7 +42,7 @@ places:
   - id: home
     name: Home · Sahyadri Heights
     marathi_name: घर · सह्याद्री हाईट्स
-    subtitle: Pune Residence
+    subtitle: Gated Pune Society · Garden, Walking Track & 6th-Floor 1-BHK Flat 601 (East Balcony)
   - id: hilltop_restaurant
     name: Hilltop Restaurant
     marathi_name: डोंगरमाथा उपाहारगृह
@@ -60,9 +60,13 @@ places:
     marathi_name: वनस्पती काचघर कॅफे
     subtitle: Green Neighborhood · Opposite Side
   - id: local_hill
-    name: Local Hill City View
-    marathi_name: वेताळ टेकडी शहर दृश्य
-    subtitle: Vetal Tekdi Overlook · Middle of City
+    name: Parvati Temple · City Hill
+    marathi_name: श्री पार्वती मंदिर · शहर दृश्य
+    subtitle: Parvati Hill Temple & 360° Pune City View
+  - id: lonavala
+    name: Lonavala Hill Village
+    marathi_name: लोणावळा गाव
+    subtitle: Sahyadri Tunnel · Misty Hills, Villas & Lakes
 
 roundabouts:
   - id: j_south
@@ -336,6 +340,71 @@ roads:
     from: j_east_north
     to: hw_e_ne
     roundabouts: [j_east_north]
+  # === SAHYADRI MOUNTAIN TUNNEL & LONAVALA HILL VILLAGE ===
+  - id: hw_sahyadri_tunnel
+    name: Sahyadri Mountain Tunnel (NH-48)
+    marathi_name: सह्याद्री बोगदा
+    from: hw_w_north
+    to: lon_tunnel_exit
+    roundabouts: []
+  - id: hw_lon_1
+    name: Lonavala Valley Highway (South)
+    marathi_name: लोणावळा महामार्ग
+    from: lon_tunnel_exit
+    to: lon_west_entry
+    roundabouts: []
+  - id: hw_lon_2
+    name: Lonavala Village Highway (Central)
+    marathi_name: लोणावळा गाव महामार्ग
+    from: lon_west_entry
+    to: lonavala
+    roundabouts: []
+  - id: hw_lon_3
+    name: Lonavala Lakeview Highway (North)
+    marathi_name: लोणावळा तलाव महामार्ग
+    from: lonavala
+    to: lon_north_end
+    roundabouts: []
+  - id: lon_lane_e1
+    name: Khandala Hillside Cottage Lane
+    from: lon_west_entry
+    to: lon_east_hill
+    roundabouts: []
+  - id: lon_lane_e2
+    name: Valvan Ridge Village Lane
+    from: lon_east_hill
+    to: lonavala
+    roundabouts: []
+  - id: lon_lane_w1
+    name: Tungarli South Lakeside Lane
+    from: lon_west_entry
+    to: lon_lake_sw
+    roundabouts: []
+  - id: lon_lane_w2
+    name: Tungarli Shore Village Lane
+    from: lon_lake_sw
+    to: lon_lake_nw
+    roundabouts: []
+  - id: lon_lane_w3
+    name: Tungarli North Cottage Lane
+    from: lon_lake_nw
+    to: lonavala
+    roundabouts: []
+  - id: lon_lane_n1
+    name: Bhushi Lake South Lane
+    from: lonavala
+    to: lon_upper_se
+    roundabouts: []
+  - id: lon_lane_n2
+    name: Bhushi Orchard Shore Lane
+    from: lon_upper_se
+    to: lon_upper_ne
+    roundabouts: []
+  - id: lon_lane_n3
+    name: Lonavala Upper Lake Lane
+    from: lon_upper_ne
+    to: lon_north_end
+    roundabouts: []
 
 highways:
   - id: south_highway

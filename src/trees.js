@@ -386,6 +386,9 @@ export class NativePuneTreeSystem {
     const bySlug = new Map(this.speciesList.map((s) => [s.slug, s]));
     const addPlacement = (slug, x, y, z, scaleMul, yaw) => {
       if (map.isInsideParkingLot && map.isInsideParkingLot(x, z, null, 3.8)) return;
+      if (map.isInsideLake && map.isInsideLake(x, z, 10)) return;
+      // Keep Sahyadri tunnel bore & portal mouths cleanly clear of trees
+      if (x > -1205 && x < -1015 && z < -1095 && z > -1415) return;
       const arr = placementsBySlug.get(slug);
       if (arr) arr.push({ x, y, z, scaleMul, yaw });
     };
@@ -409,14 +412,20 @@ export class NativePuneTreeSystem {
       addPlacement('bahava_golden_shower', cafe2.x + 10, map.getHeightAt(cafe2.x + 10, cafe2.z + 22), cafe2.z + 22, 1.12, 2.2);
     }
 
-    // B. Roadside avenue & ghat trees along every static Pune road edge
+    // B. Roadside avenue, ghat & Lonavala village trees along every road edge
     for (const edge of map.edges) {
-      const isGreen = edge.style === 'green_lane' || edge.style === 'ghat_road' || edge.style === 'tekdi_climb';
+      if (edge.style === 'tunnel') continue;
+      const isGreen =
+        edge.style === 'green_lane' ||
+        edge.style === 'ghat_road' ||
+        edge.style === 'tekdi_climb' ||
+        edge.style === 'village_lane' ||
+        edge.style === 'village_highway';
       const step = isGreen ? 2 : 3;
 
       let zone = 'avenue';
-      if (edge.style === 'ghat_road') zone = 'riparian';
-      else if (edge.style === 'green_lane') zone = 'courtyard';
+      if (edge.style === 'ghat_road' || edge.style === 'village_lane') zone = 'riparian';
+      else if (edge.style === 'green_lane' || edge.style === 'village_highway') zone = 'courtyard';
       else if (edge.style === 'tekdi_climb' || edge.style === 'hilltop_climb') zone = 'dry_hill';
 
       for (let i = 2; i < edge.samples.length - 2; i += step) {
@@ -428,6 +437,7 @@ export class NativePuneTreeSystem {
           if (map.getRoadDistanceAt(wp.x, wp.z) < 13.0) continue;
 
           // Keep clear of buildings
+          if (wp.x > -66 && wp.x < 66 && wp.z > 670 && wp.z < 774) continue;
           if (
             map.buildingColliders.some(
               (b) => wp.x > b.minX - 4 && wp.x < b.maxX + 4 && wp.z > b.minZ - 4 && wp.z < b.maxZ + 4
@@ -452,6 +462,7 @@ export class NativePuneTreeSystem {
       const x = (rand() - 0.5) * 2320;
       const z = (rand() - 0.5) * 2320;
       if (map.getRoadDistanceAt(x, z) < 18) continue;
+      if (x > -66 && x < 66 && z > 670 && z < 774) continue;
       if (
         map.buildingColliders.some(
           (b) => x > b.minX - 5 && x < b.maxX + 5 && z > b.minZ - 5 && z < b.maxZ + 5
@@ -474,6 +485,26 @@ export class NativePuneTreeSystem {
       const sp = pickSpeciesForHabitat(this.speciesList, zone, rand);
       const scaleMul = 0.78 + rand() * 0.48;
       addPlacement(sp.slug, x, y, z, scaleMul, rand() * Math.PI * 2);
+    }
+
+    // C2. Lush Lonavala Hill-Station Valley, Lakeside & Surrounding Sahyadri Mountain Groves!
+    for (let i = 0; i < 360; i++) {
+      const x = -2120 + rand() * 1480;
+      const z = -3120 + rand() * 1740;
+      if (map.getRoadDistanceAt(x, z) < 16) continue;
+      if (map.isInsideLake && map.isInsideLake(x, z, 12)) continue;
+      if (
+        map.buildingColliders.some(
+          (b) => x > b.minX - 4.5 && x < b.maxX + 4.5 && z > b.minZ - 4.5 && z < b.maxZ + 4.5
+        )
+      ) {
+        continue;
+      }
+      const y = map.getHeightAt(x, z);
+      const nearLake = map.isInsideLake && map.isInsideLake(x, z, 85);
+      const zone = nearLake ? 'riparian' : y > 44 ? 'ghat' : 'courtyard';
+      const sp = pickSpeciesForHabitat(this.speciesList, zone, rand);
+      addPlacement(sp.slug, x, y, z, 0.85 + rand() * 0.55, rand() * Math.PI * 2);
     }
 
     // D. Build batched InstancedMesh geometry per species from each saved simplified 3D spec!

@@ -2,7 +2,7 @@
 // Toggleable Third-Person Walking View (watch your human step out & explore!) & First-Person Eye-Level POV.
 
 import * as THREE from 'three';
-import { WORLD_HALF_SIZE } from './map.js';
+import { WORLD_BOUNDS } from './map.js';
 import { testObb2D } from './traffic.js';
 
 export const NEAR_CAR_DISTANCE = 5.8; // Meters within which pressing Enter boards the car
@@ -33,6 +33,10 @@ export class FirstPersonWalker {
     this.landSquash = 0;
     this.standingSurface = null;
     this.climbState = null; // { startPos, endPos, t, duration, surface }
+    this.prayTimer = 0;
+    this.prayDuration = 3.8;
+    this.prayTargetYaw = 0;
+    this.liftState = null; // { startPos, endPos, endYaw, t, duration, goingUp, lastStep, onFloorTick, onComplete }
 
     // Camera view mode on foot: 'third_person' (watch human step out & walk!) | 'first_person' (human eye POV)
     this.viewMode = 'third_person';
@@ -238,7 +242,61 @@ export class FirstPersonWalker {
   }
 
   isAnimating() {
-    return this.animState !== 'none';
+    return this.animState !== 'none' || Boolean(this.liftState);
+  }
+
+  isRidingLift() {
+    return Boolean(this.liftState);
+  }
+
+  teleportToLiftFloor(targetX, targetY, targetZ, targetYaw) {
+    this.animState = 'none';
+    this.climbState = null;
+    this.liftState = null;
+    this.prayTimer = 0;
+    this.pos.set(targetX, targetY, targetZ);
+    this.yaw = targetYaw;
+    this.pitch = 0.02;
+    this.vy = 0;
+    this.isGrounded = true;
+    this.standingSurface = null;
+    this.isMoving = false;
+    this.cameraInitialized = false;
+    this._syncMesh(0);
+    return true;
+  }
+
+  startLiftRide(targetX, targetY, targetZ, targetYaw, goingUp = true, onFloorTick = null, onComplete = null) {
+    if (this.animState !== 'none' || this.climbState || this.liftState) return false;
+    this.liftState = {
+      startPos: this.pos.clone(),
+      endPos: new THREE.Vector3(targetX, targetY, targetZ),
+      endYaw: targetYaw,
+      t: 0,
+      duration: 1.85,
+      goingUp,
+      lastFloorShown: -1,
+      onFloorTick,
+      onComplete
+    };
+    this.vy = 0;
+    this.isGrounded = true;
+    this.standingSurface = null;
+    this.prayTimer = 0;
+    this.isMoving = false;
+    return true;
+  }
+
+  isPraying() {
+    return this.prayTimer > 0;
+  }
+
+  startPrayer(targetX, targetZ) {
+    if (this.animState !== 'none' || this.climbState) return false;
+    this.prayTargetYaw = Math.atan2(targetX - this.pos.x, targetZ - this.pos.z);
+    this.prayTimer = this.prayDuration;
+    this.isMoving = false;
+    return true;
   }
 
   applyLookDelta(dx, dy, sensitivity = 0.0026) {
@@ -312,6 +370,7 @@ export class FirstPersonWalker {
   _hitsBuilding(x, z, map) {
     const humanObb = { x, z, fx: 0, fz: 1, halfW: 0.42, halfL: 0.42, boundR: 0.6 };
     for (let i = 0; i < map.buildingColliders.length; i++) {
+      if (map.buildingColliders[i].skipWalker) continue;
       if (testObb2D(humanObb, map.buildingColliders[i])) return true;
     }
     for (let i = 0; i < (map.roundabouts?.length || 0); i++) {
@@ -400,6 +459,47 @@ export class FirstPersonWalker {
         this.landSquash = 0.6;
         this.climbState = null;
       }
+      return;
+    }
+
+    if (this.liftState) {
+      const ls = this.liftState;
+      ls.t = Math.min(1, ls.t + dt / ls.duration);
+      const ease = ls.t * ls.t * (3 - 2 * ls.t);
+      this.pos.lerpVectors(ls.startPos, ls.endPos, ease);
+      const floorNum = ls.goingUp
+        ? Math.min(6, Math.floor(ls.t * 6.99))
+        : Math.max(0, 6 - Math.floor(ls.t * 6.99));
+      if (floorNum !== ls.lastFloorShown) {
+        ls.lastFloorShown = floorNum;
+        if (ls.onFloorTick) ls.onFloorTick(floorNum);
+      }
+      this.isMoving = false;
+      this.vy = 0;
+      this._syncMesh(dt);
+      if (ls.t >= 1) {
+        this.pos.copy(ls.endPos);
+        this.yaw = ls.endYaw;
+        this.pitch = 0.02;
+        this.vy = 0;
+        this.isGrounded = true;
+        this.cameraInitialized = false;
+        const doneCb = ls.onComplete;
+        this.liftState = null;
+        this._syncMesh(0);
+        if (doneCb) doneCb();
+      }
+      return;
+    }
+
+    if (this.prayTimer > 0) {
+      this.prayTimer = Math.max(0, this.prayTimer - dt);
+      let diff = this.prayTargetYaw - this.yaw;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      this.yaw += diff * Math.min(1, dt * 6.0);
+      this.isMoving = false;
+      this._syncMesh(dt);
       return;
     }
 
@@ -495,9 +595,8 @@ export class FirstPersonWalker {
       nextX = this.pos.x + vx * moveSpeed * dt;
       nextZ = this.pos.z + vz * moveSpeed * dt;
 
-      const maxCoord = WORLD_HALF_SIZE - 45;
-      nextX = Math.max(-maxCoord, Math.min(maxCoord, nextX));
-      nextZ = Math.max(-maxCoord, Math.min(maxCoord, nextZ));
+      nextX = Math.max(WORLD_BOUNDS.minX + 45, Math.min(WORLD_BOUNDS.maxX - 45, nextX));
+      nextZ = Math.max(WORLD_BOUNDS.minZ + 45, Math.min(WORLD_BOUNDS.maxZ - 45, nextZ));
 
       // Steep terrain slope check: allow climbing Pune hills (up to ~62 deg!) and jumping up even steeper ridges
       const nextGroundY = map.getDriveSurfaceHeight(nextX, nextZ);
@@ -518,11 +617,19 @@ export class FirstPersonWalker {
         }
       }
 
-      // Resolve horizontal collisions against tall solid buildings (skip climbable parked cars handled in 3D below!)
-      const humanObb = { x: nextX, z: nextZ, fx: 0, fz: 1, halfW: 0.42, halfL: 0.42, boundR: 0.6 };
+      // Resolve horizontal collisions against tall solid buildings (skip climbable parked cars & walkable buildings!)
+      // Use a realistic trim shoulder radius (0.28m) indoors inside Flat 601 (30x30 ft) for effortless room navigation!
+      const inCompactFlat =
+        this.pos.y > 18.0 &&
+        this.pos.x >= 32.2 &&
+        this.pos.x <= 48.3 &&
+        this.pos.z >= 699.0 &&
+        this.pos.z <= 709.0;
+      const bodyHalf = inCompactFlat ? 0.28 : 0.42;
+      const humanObb = { x: nextX, z: nextZ, fx: 0, fz: 1, halfW: bodyHalf, halfL: bodyHalf, boundR: bodyHalf * 1.42 };
       for (let i = 0; i < map.buildingColliders.length; i++) {
         const b = map.buildingColliders[i];
-        if (b.isClimbableCar) continue;
+        if (b.isClimbableCar || b.skipWalker) continue;
         const hit = testObb2D(humanObb, b);
         if (hit) {
           nextX += hit.nx * hit.overlap;
@@ -634,6 +741,25 @@ export class FirstPersonWalker {
 
     const damp = dt > 0 ? Math.min(1, dt * 14) : 1;
 
+    if (this.prayTimer > 0) {
+      // Reverent Namaste (Anjali Mudra) folded-hands prayer pose with gentle head/torso bow!
+      const bow = Math.sin(Math.min(1, (this.prayDuration - this.prayTimer) / 0.55) * Math.PI * 0.5) *
+        Math.min(1, this.prayTimer / 0.55);
+      this.leftArmPivot.rotation.x += (-1.18 * bow - this.leftArmPivot.rotation.x) * damp;
+      this.rightArmPivot.rotation.x += (-1.18 * bow - this.rightArmPivot.rotation.x) * damp;
+      this.leftArmPivot.rotation.z += (-0.38 * bow - this.leftArmPivot.rotation.z) * damp;
+      this.rightArmPivot.rotation.z += (0.38 * bow - this.rightArmPivot.rotation.z) * damp;
+      this.leftLegPivot.rotation.x += (0 - this.leftLegPivot.rotation.x) * damp;
+      this.rightLegPivot.rotation.x += (0 - this.rightLegPivot.rotation.x) * damp;
+      this.upperBody.rotation.x += (0.14 * bow - this.upperBody.rotation.x) * damp;
+      this.upperBody.position.y = 0;
+      return;
+    }
+
+    this.leftArmPivot.rotation.z += (0 - this.leftArmPivot.rotation.z) * damp;
+    this.rightArmPivot.rotation.z += (0 - this.rightArmPivot.rotation.z) * damp;
+    this.upperBody.rotation.x += (0 - this.upperBody.rotation.x) * damp;
+
     if (this.climbState) {
       // Athletic ledge-climbing / vaulting pose: arms reach up & push down, knees lift onto surface!
       const ct = this.climbState.t;
@@ -706,20 +832,33 @@ export class FirstPersonWalker {
         .add(new THREE.Vector3(0, 2.35, 0));
       desiredLook = new THREE.Vector3(this.pos.x, this.pos.y + 1.25, this.pos.z);
     } else {
-      // Over-the-shoulder / 3rd-Person Human Explorer camera (shows the human walking & exploring!)
-      const camDist = 4.2;
-      const camHeight = 2.25;
+      // Over-the-shoulder / 3rd-Person Human Explorer camera (tightens smoothly inside 30x30ft Flat 601!)
+      const inHomeFlat =
+        this.pos.y > 18.0 &&
+        this.pos.x >= 32.2 &&
+        this.pos.x <= 48.3 &&
+        this.pos.z >= 699.0 &&
+        this.pos.z <= 709.0;
+      const onBalcony = inHomeFlat && this.pos.x > 45.4;
+      const camDist = inHomeFlat ? (onBalcony ? 2.1 : 1.75) : 4.2;
+      const camHeight = inHomeFlat ? 1.84 : 2.25;
       const rightX = -Math.cos(this.yaw);
       const rightZ = Math.sin(this.yaw);
 
       desiredPos = new THREE.Vector3(
-        this.pos.x - fwdX * camDist + rightX * 0.55,
-        this.pos.y + camHeight - Math.sin(this.pitch) * 1.4,
-        this.pos.z - fwdZ * camDist + rightZ * 0.55
+        this.pos.x - fwdX * camDist + rightX * (inHomeFlat ? 0.22 : 0.55),
+        this.pos.y + camHeight - Math.sin(this.pitch) * (inHomeFlat ? 0.72 : 1.4),
+        this.pos.z - fwdZ * camDist + rightZ * (inHomeFlat ? 0.22 : 0.55)
       );
+      if (inHomeFlat) {
+        // Keep indoor 3rd-person camera cleanly inside Flat 601 (30x30ft) + lift lobby ceiling & walls
+        desiredPos.x = Math.max(32.9, Math.min(onBalcony ? 47.65 : 45.55, desiredPos.x));
+        desiredPos.z = Math.max(699.65, Math.min(708.35, desiredPos.z));
+        desiredPos.y = Math.max(22.6, Math.min(24.95, desiredPos.y));
+      }
       desiredLook = new THREE.Vector3(
         this.pos.x + fwdX * 14,
-        this.pos.y + 1.55 + Math.sin(this.pitch) * 12,
+        this.pos.y + 1.52 + Math.sin(this.pitch) * 12,
         this.pos.z + fwdZ * 14
       );
     }

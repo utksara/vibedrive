@@ -289,8 +289,8 @@ const MOON_FRAGMENT_SHADER = /* glsl */ `
     float horizonFactor = 1.0 - smoothstep(0.0, 0.36, sinAlt);
     vec3 atmoTint = extinction * mix(vec3(1.0, 0.99, 0.96), vec3(1.02, 0.78, 0.58), horizonFactor * 0.55);
 
-    // Subtle atmospheric scatter halo around the Moon (warmer & dimmer near horizon, absent at Amavasya!)
-    float haloStrength = exp(-max(0.0, r - discR) * 6.2) * 0.16 * uMoonGlow * uIllumination * smoothstep(1.0, 0.50, r);
+    // Subtle atmospheric scatter halo around the Moon (night/twilight only — daytime sky has no dark-sky halo!)
+    float haloStrength = exp(-max(0.0, r - discR) * 6.2) * 0.16 * uMoonGlow * uIllumination * uDayFade * smoothstep(1.0, 0.50, r);
     if (r > discR) {
       vec3 haloCol = vec3(0.86, 0.90, 0.98) * atmoTint * haloStrength;
       gl_FragColor = vec4(haloCol, clamp(haloStrength * 1.15, 0.0, 0.45));
@@ -312,26 +312,32 @@ const MOON_FRAGMENT_SHADER = /* glsl */ `
     float lommel = max(0.0, ndotl) / (max(0.0, ndotl) + max(0.18, z) * 0.52);
     float lunarShade = phaseMask * (0.58 + 0.48 * lommel);
 
-    // Rich realistic regolith color (cool slate-grey maria, warm dusty ivory highlands)
+    // === NIGHT / TWILIGHT MOON (crisp cratered silver-ivory overhead, copper-red near horizon) ===
     vec3 mareCol = vec3(0.56, 0.57, 0.60);
     vec3 highlandCol = vec3(0.92, 0.90, 0.85);
     vec3 surfaceCol = mix(mareCol, highlandCol, smoothstep(0.32, 0.78, albedo)) * albedo;
-
-    // Keep peak luminance cleanly calibrated below bloom clipping so craters & maria remain razor-sharp!
-    // Overhead full moon peaks ~0.82 (silvery bright); low 10° horizon moon dims & reddens to ~0.46 copper-amber!
     float baseBrightness = mix(0.92, 1.02, uMoonGlow);
-    vec3 litColor = surfaceCol * lunarShade * baseBrightness * atmoTint;
-
-    // Very subtle natural earthshine on the unlit portion (blends softly into night sky — zero artificial rim!)
+    vec3 nightLitCol = surfaceCol * lunarShade * baseBrightness * atmoTint;
     float earthshine = 0.018 * uMoonGlow * (1.0 - horizonFactor * 0.65);
-    vec3 darkSideCol = surfaceCol * earthshine * vec3(0.75, 0.82, 0.96);
+    vec3 nightDarkCol = surfaceCol * earthshine * vec3(0.75, 0.82, 0.96);
+    vec3 nightFinalCol = nightLitCol + nightDarkCol;
 
-    vec3 finalCol = litColor + darkSideCol;
+    // === DAYLIGHT MOON (pure chalk-white sunlit disc; dark maria softly fade into foreground blue sky!) ===
+    // In real daylight, the sunlit atmosphere sits IN FRONT of the Moon, so the Moon NEVER darkens the sky
+    // into a grey smudge — highlands read crisp bright white while darker maria appear subtly translucent!
+    vec3 dayHorizonWarm = mix(vec3(0.97, 0.98, 1.0), vec3(1.0, 0.94, 0.86), horizonFactor * 0.45);
+    float dayRelief = 0.88 + 0.12 * smoothstep(0.28, 0.86, albedo);
+    vec3 dayFinalCol = dayHorizonWarm * dayRelief * (0.86 + 0.14 * lommel);
 
-    // Soft atmospheric anti-aliased limb + fade unlit half cleanly into bright/twilight sky
+    vec3 finalCol = mix(dayFinalCol, nightFinalCol, uDayFade);
+
+    // Soft atmospheric anti-aliased limb:
+    // - Daytime: unlit dark half is 100% transparent (pure sky blue), maria semi-translucent, highlands crisp white!
+    // - Nighttime: full disc contrast with gentle earthshine
     float limb = smoothstep(1.0, 0.91, length(sp));
     float nightDarkAlpha = mix(0.22 * uMoonGlow * (1.0 - horizonFactor * 0.5), 0.98, phaseMask);
-    float dayAlpha = phaseMask * (0.48 + 0.25 * albedo);
+    float dayHighlandMask = smoothstep(0.20, 0.84, albedo);
+    float dayAlpha = phaseMask * mix(0.28, 0.82, dayHighlandMask) * (0.68 + 0.32 * lommel);
     float alpha = limb * mix(dayAlpha, nightDarkAlpha, uDayFade);
 
     // Atmospheric horizon fade right at 0°..2° so Moon rises seamlessly through Pune horizon haze
@@ -475,8 +481,13 @@ export class StaticSkySystem {
       this.moonUniforms.uMoonGlow.value = cfg.moonGlow;
       this.moonUniforms.uMoonAltRad.value = (astro.moon.altDeg * Math.PI) / 180;
       this.moonUniforms.uIllumination.value = astro.moon.illumination;
-      // Night/twilight shows full contrast; daytime shows subtle pale moon
-      this.moonUniforms.uDayFade.value = cfg.starVisibility > 0.1 ? 1.0 : 0.22;
+      // Night/twilight shows full lunar contrast & horizon reddening; daytime shows crisp pale white moon!
+      this.moonUniforms.uDayFade.value =
+        cfg.starVisibility > 0.1
+          ? 1.0
+          : timingId === 'pre_evening'
+            ? 0.35
+            : 0.0;
     } else {
       this.moonMesh.visible = false;
     }

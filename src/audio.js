@@ -906,6 +906,111 @@ export class VibeRadio {
     }
   }
 
+  // Synthesize an authentic resonant Indian brass temple bell (Ghanta) + soft warm drone when praying at Parvati Temple!
+  playTemplePrayerBell() {
+    try {
+      if (!this.ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        this.ctx = new AudioCtx();
+      }
+      if (this.ctx.state === 'suspended') this.ctx.resume();
+
+      const now = this.ctx.currentTime;
+      const out = this.ctx.createGain();
+      out.gain.setValueAtTime(this.muted ? 0.08 : 0.24, now);
+      out.connect(this.ctx.destination);
+
+      const strikeBell = (t0, ampScale = 1.0) => {
+        // Classic bronze temple bell overtone partials
+        const partials = [
+          [528, 0.42, 3.1],
+          [1058, 0.24, 2.2],
+          [1414, 0.16, 1.6],
+          [2118, 0.09, 1.05],
+          [264, 0.28, 3.5]
+        ];
+        for (const [freq, gainVal, decaySec] of partials) {
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, t0);
+          g.gain.setValueAtTime(0.0001, t0);
+          g.gain.linearRampToValueAtTime(gainVal * ampScale, t0 + 0.012);
+          g.gain.exponentialRampToValueAtTime(0.0001, t0 + decaySec);
+          osc.connect(g);
+          g.connect(out);
+          osc.start(t0);
+          osc.stop(t0 + decaySec + 0.05);
+        }
+      };
+
+      // Two serene resonant bell chimes
+      strikeBell(now + 0.02, 1.0);
+      strikeBell(now + 1.35, 0.72);
+
+      // Gentle meditative Sa-Pa Tanpura hum underneath
+      for (const [freq, lv] of [[132, 0.09], [198, 0.06], [264, 0.05]]) {
+        const drone = this.ctx.createOscillator();
+        const dg = this.ctx.createGain();
+        drone.type = 'triangle';
+        drone.frequency.setValueAtTime(freq, now);
+        dg.gain.setValueAtTime(0.0001, now);
+        dg.gain.linearRampToValueAtTime(lv, now + 0.65);
+        dg.gain.linearRampToValueAtTime(lv * 0.8, now + 2.5);
+        dg.gain.exponentialRampToValueAtTime(0.0001, now + 3.8);
+        drone.connect(dg);
+        dg.connect(out);
+        drone.start(now);
+        drone.stop(now + 3.9);
+      }
+    } catch {
+      // Ignore Web Audio errors on restricted devices
+    }
+  }
+
+  // Synthesize crisp residential elevator arrival chime + gentle cabin motor hum
+  playElevatorChime(goingUp = true) {
+    try {
+      this.ensureContext();
+      if (!this.ctx || this.muted) return;
+      const now = this.ctx.currentTime + 0.02;
+      const out = this.masterGain || this.ctx.destination;
+
+      const hum = this.ctx.createOscillator();
+      const humGain = this.ctx.createGain();
+      hum.type = 'sine';
+      hum.frequency.setValueAtTime(goingUp ? 92 : 84, now);
+      hum.frequency.linearRampToValueAtTime(goingUp ? 114 : 74, now + 1.55);
+      humGain.gain.setValueAtTime(0.0001, now);
+      humGain.gain.linearRampToValueAtTime(0.032, now + 0.25);
+      humGain.gain.linearRampToValueAtTime(0.025, now + 1.45);
+      humGain.gain.exponentialRampToValueAtTime(0.0001, now + 1.85);
+      hum.connect(humGain);
+      humGain.connect(out);
+      hum.start(now);
+      hum.stop(now + 1.9);
+
+      const notes = goingUp ? [[659.25, 1.52], [880.0, 1.72]] : [[783.99, 1.52], [587.33, 1.72]];
+      for (const [freq, offset] of notes) {
+        const t0 = now + offset;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, t0);
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.linearRampToValueAtTime(0.11, t0 + 0.014);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.9);
+        osc.connect(g);
+        g.connect(out);
+        osc.start(t0);
+        osc.stop(t0 + 0.95);
+      }
+    } catch {
+      // Ignore Web Audio errors on restricted devices
+    }
+  }
+
   toggleMute() {
     this.muted = !this.muted;
     if (this.masterGain && this.ctx) {
