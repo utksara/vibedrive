@@ -810,6 +810,18 @@ export class PlayerCar {
       this.speed *= 0.6;
     }
 
+    // Prevent outside private cars from entering Old City restricted narrow Peth streets
+    // (Parvati Hill summit & access road remain open for cars; Old City streets are City Buses & Walkers only!)
+    this.oldCityBlockedNotice = false;
+    if (map.isOldCityCarRestrictedAt && map.isOldCityCarRestrictedAt(nextX, nextZ)) {
+      if (!map.isOldCityCarRestrictedAt(this.pos.x, this.pos.z)) {
+        nextX = this.pos.x;
+        nextZ = this.pos.z;
+        this.speed *= -0.18;
+        this.oldCityBlockedNotice = true;
+      }
+    }
+
     // Prevent climbing impossibly vertical cliff walls (> 36° off-road slope) while allowing hills & plazas
     const curY = this.pos.y;
     const nextY = map.getDriveSurfaceHeight(nextX, nextZ);

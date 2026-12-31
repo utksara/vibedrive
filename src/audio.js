@@ -1011,6 +1011,103 @@ export class VibeRadio {
     }
   }
 
+  // Crisp tactile plastic switch click for Flat 601 room lights & bedroom table lamp
+  playLightSwitchClick(turnedOn = true) {
+    try {
+      this.ensureContext();
+      if (!this.ctx || this.muted) return;
+      const now = this.ctx.currentTime + 0.005;
+      const out = this.masterGain || this.ctx.destination;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(turnedOn ? 1480 : 980, now);
+      osc.frequency.exponentialRampToValueAtTime(turnedOn ? 420 : 280, now + 0.035);
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.14, now + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.045);
+      osc.connect(g);
+      g.connect(out);
+      osc.start(now);
+      osc.stop(now + 0.05);
+    } catch {
+      // Ignore Web Audio errors on restricted devices
+    }
+  }
+
+  // Soft wooden door latch & swing sound for Flat 601 main door
+  playDoorSound(opening = true) {
+    try {
+      this.ensureContext();
+      if (!this.ctx || this.muted) return;
+      const now = this.ctx.currentTime + 0.01;
+      const out = this.masterGain || this.ctx.destination;
+      // Brass handle click
+      const click = this.ctx.createOscillator();
+      const cg = this.ctx.createGain();
+      click.type = 'triangle';
+      click.frequency.setValueAtTime(opening ? 760 : 540, now);
+      click.frequency.exponentialRampToValueAtTime(220, now + 0.055);
+      cg.gain.setValueAtTime(0.001, now);
+      cg.gain.linearRampToValueAtTime(0.12, now + 0.006);
+      cg.gain.exponentialRampToValueAtTime(0.0001, now + 0.065);
+      click.connect(cg);
+      cg.connect(out);
+      click.start(now);
+      click.stop(now + 0.07);
+      // Soft wood thud when closing
+      if (!opening) {
+        const thud = this.ctx.createOscillator();
+        const tg = this.ctx.createGain();
+        thud.type = 'sine';
+        thud.frequency.setValueAtTime(115, now + 0.24);
+        thud.frequency.exponentialRampToValueAtTime(48, now + 0.38);
+        tg.gain.setValueAtTime(0.001, now + 0.24);
+        tg.gain.linearRampToValueAtTime(0.16, now + 0.255);
+        tg.gain.exponentialRampToValueAtTime(0.0001, now + 0.4);
+        thud.connect(tg);
+        tg.connect(out);
+        thud.start(now + 0.24);
+        thud.stop(now + 0.42);
+      }
+    } catch {
+      // Ignore Web Audio errors on restricted devices
+    }
+  }
+
+  // Smooth aluminum track glass window slide sound for Flat 601 bedroom window
+  playWindowSlideSound(opening = true) {
+    try {
+      this.ensureContext();
+      if (!this.ctx || this.muted) return;
+      const now = this.ctx.currentTime + 0.01;
+      const out = this.masterGain || this.ctx.destination;
+      const len = Math.floor(this.ctx.sampleRate * 0.36);
+      const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * 0.5;
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      const filt = this.ctx.createBiquadFilter();
+      filt.type = 'bandpass';
+      filt.frequency.setValueAtTime(opening ? 900 : 1250, now);
+      filt.frequency.linearRampToValueAtTime(opening ? 1350 : 820, now + 0.34);
+      filt.Q.value = 3.2;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.09, now + 0.05);
+      g.gain.linearRampToValueAtTime(0.07, now + 0.26);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.36);
+      src.connect(filt);
+      filt.connect(g);
+      g.connect(out);
+      src.start(now);
+      src.stop(now + 0.38);
+    } catch {
+      // Ignore Web Audio errors on restricted devices
+    }
+  }
+
   toggleMute() {
     this.muted = !this.muted;
     if (this.masterGain && this.ctx) {

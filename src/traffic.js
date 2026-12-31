@@ -303,9 +303,11 @@ export class TrafficSystem {
     this.clear();
     this.profile = computeTrafficProfile(timingId, destinationId);
 
-    // Spread traffic naturally across all Pune roads, 3 expressways, Sahyadri tunnel & Lonavala village!
+    // Spread traffic across car-allowed Pune roads, Parvati Hill access, 3 expressways, tunnel & Lonavala!
+    // Old City narrow Peth streets (oldCityRestricted) block private cars/trucks — City Buses only!
     const count = Math.round(this.profile.vehicleCount * 1.9);
-    const edges = map.edges;
+    const edges = map.edges.filter((e) => !e.oldCityRestricted && e.allowPrivateCars !== false);
+    if (!edges.length) return;
 
     for (let i = 0; i < count; i++) {
       const edge = edges[i % edges.length];
@@ -432,7 +434,9 @@ export class TrafficSystem {
   _planNextJunction(v, map) {
     const arrivedNodeId = v.forward ? v.edge.to : v.edge.from;
     const prevNodeId = v.forward ? v.edge.from : v.edge.to;
-    const links = map.adjacency[arrivedNodeId] || [];
+    const links = (map.adjacency[arrivedNodeId] || []).filter(
+      (l) => !l.edge.oldCityRestricted && l.edge.allowPrivateCars !== false
+    );
     const candidates = links.filter((l) => l.to !== prevNodeId);
     const rb = map.roundaboutById?.[arrivedNodeId] || null;
 

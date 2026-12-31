@@ -351,8 +351,8 @@ export class StaticSkySystem {
     this.group = new THREE.Group();
     scene.add(this.group);
 
-    // 1. Static Atmospheric Sky Dome (behind distant Sahyadri mountain ridge at r=2350)
-    const domeGeo = new THREE.SphereGeometry(2800, 48, 32);
+    // 1. Static Atmospheric Sky Dome (behind expanded distant Sahyadri mountain ridge at r=4700)
+    const domeGeo = new THREE.SphereGeometry(6200, 48, 32);
     this.skyUniforms = {
       uZenith: { value: new THREE.Color('#0c1133') },
       uUpper: { value: new THREE.Color('#292052') },
@@ -408,7 +408,7 @@ export class StaticSkySystem {
       uMoonAltRad: { value: 0.5 },
       uIllumination: { value: 0.8 }
     };
-    const moonGeo = new THREE.PlaneGeometry(255, 255);
+    const moonGeo = new THREE.PlaneGeometry(566, 566);
     const moonMat = new THREE.ShaderMaterial({
       vertexShader: MOON_VERTEX_SHADER,
       fragmentShader: MOON_FRAGMENT_SHADER,
@@ -445,7 +445,7 @@ export class StaticSkySystem {
       this.group.remove(this.starPoints);
       this.starPoints.geometry.dispose();
     }
-    const starData = buildStarFieldData(astro.lstDeg, 2650);
+    const starData = buildStarFieldData(astro.lstDeg, 5900);
     const starGeo = new THREE.BufferGeometry();
     starGeo.setAttribute('position', new THREE.BufferAttribute(starData.positions, 3));
     starGeo.setAttribute('color', new THREE.BufferAttribute(starData.colors, 3));
@@ -458,7 +458,7 @@ export class StaticSkySystem {
     // Position real Moon at its true Pune (Alt, Az) with accurate solar-lit phase!
     if (astro.moon.isUp) {
       this.moonMesh.visible = true;
-      const dist = 2520;
+      const dist = 5600;
       const mDir = astro.moon.dir.clone().normalize();
       this.moonMesh.position.copy(mDir).multiplyScalar(dist);
 

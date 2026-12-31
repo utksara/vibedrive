@@ -1,5 +1,7 @@
-// Always-Visible Static Pune City Minimap (bottom-left corner) with live GPS route path,
-// 360° rotating player car arrow, traffic dots, and click-to-navigate landmark pins.
+// Always-Visible Static Pune City Minimap (bottom-left corner) backed by StaticLoader map data:
+// Shows Neighbourhood ~500m straight-line polygons (including non-circular Old City),
+// road network + 3 Highways + Sahyadri Tunnel + Lonavala Lakes, Sidewalk Bus Stops,
+// live Maharashtra City/Express Buses, live GPS route, parked car & 360° player arrow.
 
 export class StaticPuneMinimap {
   constructor(canvas, map, onSelectLandmark) {
@@ -8,15 +10,16 @@ export class StaticPuneMinimap {
     this.map = map;
     this.onSelectLandmark = onSelectLandmark;
 
-    // Static North-Up bounding box covering Pune, all 3 highways, Sahyadri Tunnel & Lonavala Village!
-    this.minX = -2050;
-    this.maxX = 1280;
-    this.minZ = -3020;
-    this.maxZ = 1180;
+    // Static North-Up bounding box derived directly from StaticLoader WORLD_BOUNDS
+    const b = map.bounds || { minX: -3100, maxX: 2350, minZ: -4050, maxZ: 2250 };
+    this.minX = b.minX + 180;
+    this.maxX = b.maxX - 120;
+    this.minZ = b.minZ + 180;
+    this.maxZ = b.maxZ - 140;
 
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
-    this.width = 236;
-    this.height = 272;
+    this.width = 248;
+    this.height = 286;
     this.canvas.width = this.width * this.dpr;
     this.canvas.height = this.height * this.dpr;
     this.canvas.style.width = `${this.width}px`;
@@ -27,7 +30,7 @@ export class StaticPuneMinimap {
   }
 
   worldToMap(wx, wz) {
-    const pad = 18;
+    const pad = 16;
     const usableW = this.width - pad * 2;
     const usableH = this.height - pad * 2;
     const nx = (wx - this.minX) / (this.maxX - this.minX);
@@ -61,73 +64,92 @@ export class StaticPuneMinimap {
     });
   }
 
-  render({ player, walker = null, isWalking = false, routePoints, activeTargetId, trafficVehicles, elapsed, accentColor = '#6fffe9' }) {
+  render({
+    player,
+    walker = null,
+    ridingBus = null,
+    isWalking = false,
+    routePoints,
+    activeTargetId,
+    trafficVehicles,
+    buses = null,
+    elapsed,
+    accentColor = '#6fffe9'
+  }) {
     const ctx = this.ctx;
     ctx.save();
     ctx.scale(this.dpr, this.dpr);
 
-    // 1. Clean nocturnal/slate map canvas backdrop
+    // 1. Clean nocturnal/slate map backdrop
     ctx.fillStyle = 'rgba(9, 13, 24, 0.92)';
     ctx.fillRect(0, 0, this.width, this.height);
 
     // Subtle coordinate grid
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.045)';
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
     ctx.lineWidth = 1;
     for (let i = 1; i < 6; i++) {
-      const pos = (i / 6) * this.width;
+      const px = (i / 6) * this.width;
+      const py = (i / 6) * this.height;
       ctx.beginPath();
-      ctx.moveTo(pos, 0);
-      ctx.lineTo(pos, this.height);
-      ctx.moveTo(0, pos);
-      ctx.lineTo(this.width, pos);
+      ctx.moveTo(px, 0);
+      ctx.lineTo(px, this.height);
+      ctx.moveTo(0, py);
+      ctx.lineTo(this.width, py);
       ctx.stroke();
     }
 
-    // 2. Static Pune topographic hill & urban zone shading
-    // Western Sahyadri ridge
-    const ridgeEdge = this.worldToMap(-435, 0).x;
-    const ridgeGrad = ctx.createLinearGradient(0, 0, ridgeEdge, 0);
-    ridgeGrad.addColorStop(0, 'rgba(58, 92, 64, 0.34)');
-    ridgeGrad.addColorStop(1, 'rgba(58, 92, 64, 0.0)');
-    ctx.fillStyle = ridgeGrad;
-    ctx.fillRect(0, 0, ridgeEdge, this.height);
-
-    // Central Vetal Tekdi hill contour
-    const tekdi = this.worldToMap(0, -40);
-    ctx.beginPath();
-    ctx.arc(tekdi.x, tekdi.y, 28, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(72, 114, 76, 0.28)';
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(120, 178, 124, 0.26)';
-    ctx.lineWidth = 1;
-    ctx.stroke();
-
-    // Green neighborhoods & Lonavala misty hill valley foliage tint
-    for (const [gx, gz, gr] of [[470, 360, 22], [540, -740, 24], [-940, -940, 26], [-1360, -2250, 44]]) {
-      const gp = this.worldToMap(gx, gz);
-      ctx.beginPath();
-      ctx.arc(gp.x, gp.y, gr, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(65, 130, 88, 0.22)';
-      ctx.fill();
+    // 2. Static Neighbourhood ~500m Straight-Line Boundary Polygons (including non-circular Old City!)
+    if (this.map.neighborhoods?.length) {
+      for (const nh of this.map.neighborhoods) {
+        if (!nh.boundary?.length) continue;
+        ctx.beginPath();
+        nh.boundary.forEach((pt, idx) => {
+          const p = this.worldToMap(pt.x, pt.z);
+          if (idx === 0) ctx.moveTo(p.x, p.y);
+          else ctx.lineTo(p.x, p.y);
+        });
+        ctx.closePath();
+        ctx.fillStyle = nh.color || 'rgba(130, 160, 210, 0.08)';
+        ctx.fill();
+        ctx.strokeStyle = nh.strokeColor || 'rgba(200, 214, 235, 0.25)';
+        ctx.lineWidth = nh.id === 'old_city' ? 1.45 : 0.75;
+        ctx.stroke();
+      }
+      // Subtle Old City Heritage Zone badge inside polygon
+      const oc = this.map.oldCityNeighborhood;
+      if (oc) {
+        const ocp = this.worldToMap(oc.center.x, oc.center.z + 360);
+        ctx.fillStyle = 'rgba(255, 198, 138, 0.72)';
+        ctx.font = '700 6.5px Inter, system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('OLD CITY · BUS ONLY', ocp.x, ocp.y);
+      }
     }
 
-    // Twin Lonavala Mountain Lakes (Tungarli Lake & Bhushi Lake) in crisp alpine turquoise!
+    // Central Parvati Hill contour
+    const tekdi = this.worldToMap(0, -40);
+    ctx.beginPath();
+    ctx.arc(tekdi.x, tekdi.y, 13, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(72, 132, 78, 0.34)';
+    ctx.fill();
+
+    // Twin Lonavala Mountain Lakes
     if (this.map.lakes) {
-      const scaleX = (this.width - 36) / (this.maxX - this.minX);
-      const scaleZ = (this.height - 36) / (this.maxZ - this.minZ);
+      const scaleX = (this.width - 32) / (this.maxX - this.minX);
+      const scaleZ = (this.height - 32) / (this.maxZ - this.minZ);
       for (const lk of this.map.lakes) {
         const lp = this.worldToMap(lk.x, lk.z);
         ctx.beginPath();
-        ctx.ellipse(lp.x, lp.y, Math.max(3, lk.rx * scaleX), Math.max(3, lk.rz * scaleZ), 0, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(56, 152, 186, 0.72)';
+        ctx.ellipse(lp.x, lp.y, Math.max(2.5, lk.rx * scaleX), Math.max(2.5, lk.rz * scaleZ), 0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(56, 152, 186, 0.76)';
         ctx.fill();
         ctx.strokeStyle = 'rgba(130, 218, 242, 0.55)';
-        ctx.lineWidth = 0.9;
+        ctx.lineWidth = 0.8;
         ctx.stroke();
       }
     }
 
-    // 3. Static Pune Road Network + 3 Golden 6-Lane Highways + Sahyadri Tunnel + Lonavala Village Roads
+    // 3. Static Road Network (Highways, Boulevards, Old City narrow bus lanes, Tunnel & Lonavala)
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     for (const edge of this.map.edges) {
@@ -139,40 +161,54 @@ export class StaticPuneMinimap {
       });
       if (edge.style === 'tunnel') {
         ctx.save();
-        ctx.setLineDash([3, 2.5]);
+        ctx.setLineDash([2.5, 2]);
         ctx.strokeStyle = '#ff9f43';
-        ctx.lineWidth = 4.2;
+        ctx.lineWidth = 3.2;
         ctx.stroke();
         ctx.restore();
       } else if (edge.style === 'highway' || edge.style === 'village_highway') {
         ctx.strokeStyle = edge.style === 'highway' ? 'rgba(244, 186, 86, 0.75)' : 'rgba(224, 186, 112, 0.65)';
-        ctx.lineWidth = edge.style === 'highway' ? 3.8 : 3.0;
+        ctx.lineWidth = edge.style === 'highway' ? 3.0 : 2.3;
+        ctx.stroke();
+      } else if (edge.style === 'old_city_lane') {
+        ctx.strokeStyle = 'rgba(235, 160, 108, 0.52)';
+        ctx.lineWidth = 1.45;
         ctx.stroke();
       } else if (edge.style === 'village_lane') {
-        ctx.strokeStyle = 'rgba(155, 206, 180, 0.45)';
-        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = 'rgba(155, 206, 180, 0.44)';
+        ctx.lineWidth = 1.3;
         ctx.stroke();
       } else {
         ctx.strokeStyle = 'rgba(175, 188, 212, 0.34)';
-        ctx.lineWidth = edge.width >= 17 ? 2.6 : 1.8;
+        ctx.lineWidth = edge.width >= 17 ? 2.1 : 1.5;
         ctx.stroke();
       }
     }
+
+    // Sidewalk Bus Stops from Static Bus Graph
+    if (this.map.busGraph?.stops) {
+      for (const st of this.map.busGraph.stops) {
+        const sp = this.worldToMap(st.x, st.z);
+        ctx.fillStyle = st.kind === 'express' ? '#ff9b54' : '#e84855';
+        ctx.fillRect(sp.x - 1.4, sp.y - 1.4, 2.8, 2.8);
+      }
+    }
+
     if (this.map.roundabouts) {
       for (const rb of this.map.roundabouts) {
         const rp = this.worldToMap(rb.x, rb.z);
         ctx.beginPath();
-        ctx.arc(rp.x, rp.y, 3.6, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(175, 188, 212, 0.38)';
+        ctx.arc(rp.x, rp.y, 2.8, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(175, 188, 212, 0.42)';
         ctx.fill();
         ctx.beginPath();
-        ctx.arc(rp.x, rp.y, 1.6, 0, Math.PI * 2);
+        ctx.arc(rp.x, rp.y, 1.2, 0, Math.PI * 2);
         ctx.fillStyle = 'rgba(42, 74, 52, 0.95)';
         ctx.fill();
       }
     }
 
-    // 4. Live Dynamic GPS Navigation Route Line
+    // 4. Live Dynamic GPS Route
     if (routePoints && routePoints.length >= 2) {
       ctx.beginPath();
       routePoints.forEach((pt, idx) => {
@@ -180,95 +216,82 @@ export class StaticPuneMinimap {
         if (idx === 0) ctx.moveTo(p.x, p.y);
         else ctx.lineTo(p.x, p.y);
       });
-      ctx.strokeStyle = 'rgba(111, 255, 233, 0.26)';
-      ctx.lineWidth = 7;
+      ctx.strokeStyle = 'rgba(111, 255, 233, 0.25)';
+      ctx.lineWidth = 5.5;
       ctx.stroke();
-
       ctx.strokeStyle = '#6fffe9';
-      ctx.lineWidth = 2.6;
+      ctx.lineWidth = 2.2;
       ctx.stroke();
     }
 
-    // 5. Live Traffic Dots
+    // 5. Live Traffic & Maharashtra Public Buses (PMPML Red & MSRTC Amber)
     if (trafficVehicles) {
       for (const v of trafficVehicles) {
         const tp = this.worldToMap(v.pos.x, v.pos.z);
-        ctx.fillStyle = v.isTruck ? 'rgba(255, 184, 86, 0.72)' : 'rgba(218, 226, 242, 0.45)';
+        ctx.fillStyle = v.isTruck ? 'rgba(255, 184, 86, 0.6)' : 'rgba(218, 226, 242, 0.36)';
         ctx.beginPath();
-        ctx.arc(tp.x, tp.y, v.isTruck ? 2.1 : 1.5, 0, Math.PI * 2);
+        ctx.arc(tp.x, tp.y, v.isTruck ? 1.6 : 1.15, 0, Math.PI * 2);
         ctx.fill();
       }
     }
+    if (buses) {
+      for (const b of buses) {
+        const bp = this.worldToMap(b.pos.x, b.pos.z);
+        ctx.fillStyle = b.type === 'express' ? '#ffd166' : '#ff4d5a';
+        ctx.beginPath();
+        ctx.arc(bp.x, bp.y, b === ridingBus ? 3.2 : 2.1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#090d18';
+        ctx.lineWidth = 0.8;
+        ctx.stroke();
+      }
+    }
 
-    // 6. All 6 Permanent Static Landmarks (always shown & clickable!)
-    ctx.font = '600 8.5px Inter, system-ui, sans-serif';
+    // 6. All 7 Permanent Static Landmarks (always clickable!)
+    ctx.font = '600 8px Inter, system-ui, sans-serif';
     ctx.textAlign = 'center';
     for (const lm of this.landmarks) {
       const p = this.worldToMap(lm.x, lm.z);
       const isActive = lm.id === activeTargetId;
 
       if (isActive) {
-        const pulseR = 7.5 + Math.sin(elapsed * 4.0) * 2.5;
+        const pulseR = 6.8 + Math.sin(elapsed * 4.0) * 2.2;
         ctx.beginPath();
         ctx.arc(p.x, p.y, pulseR, 0, Math.PI * 2);
         ctx.strokeStyle = lm.color || accentColor;
-        ctx.lineWidth = 1.8;
+        ctx.lineWidth = 1.6;
         ctx.stroke();
       }
 
       ctx.beginPath();
-      ctx.arc(p.x, p.y, isActive ? 4.6 : 3.5, 0, Math.PI * 2);
+      ctx.arc(p.x, p.y, isActive ? 4.2 : 3.2, 0, Math.PI * 2);
       ctx.fillStyle = lm.color || '#ffffff';
       ctx.fill();
       ctx.strokeStyle = '#090d18';
-      ctx.lineWidth = 1.3;
-      ctx.stroke();
-
-      // Label placement avoiding edges
-      const labelY = p.y > this.height - 20 ? p.y - 8 : p.y + 12;
-      const labelX = Math.max(28, Math.min(this.width - 28, p.x));
-      ctx.fillStyle = isActive ? '#ffffff' : 'rgba(225, 234, 248, 0.8)';
-      ctx.fillText(lm.label, labelX, labelY);
-
-      // Tiny blue 'P' parking icon at each landmark's dedicated parking lot
-      const lot = this.map.parkingLotById?.[lm.id];
-      if (lot) {
-        const lp = this.worldToMap(lot.x, lot.z);
-        ctx.fillStyle = '#1565c0';
-        ctx.fillRect(lp.x - 3.2, lp.y - 3.2, 6.4, 6.4);
-        ctx.strokeStyle = 'rgba(255,255,255,0.85)';
-        ctx.lineWidth = 0.8;
-        ctx.strokeRect(lp.x - 3.2, lp.y - 3.2, 6.4, 6.4);
-        ctx.fillStyle = '#ffffff';
-        ctx.font = '700 5.5px Inter, system-ui, sans-serif';
-        ctx.fillText('P', lp.x, lp.y + 2.0);
-        ctx.font = '600 8.5px Inter, system-ui, sans-serif';
-      }
-    }
-
-    // 7. Parked Car Marker (when walking) + Active Player Arrow (car or first-person walker)
-    if (isWalking && player) {
-      // Draw parked car badge clearly so player can always walk back to it!
-      const carP = this.worldToMap(player.pos.x, player.pos.z);
-      const pulseR = 6.5 + Math.sin(elapsed * 4.5) * 2.0;
-      ctx.beginPath();
-      ctx.arc(carP.x, carP.y, pulseR, 0, Math.PI * 2);
-      ctx.strokeStyle = 'rgba(242, 184, 102, 0.75)';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-
-      ctx.fillStyle = '#f2b866';
-      ctx.fillRect(carP.x - 3.5, carP.y - 3.5, 7, 7);
-      ctx.strokeStyle = '#090d18';
       ctx.lineWidth = 1.2;
-      ctx.strokeRect(carP.x - 3.5, carP.y - 3.5, 7, 7);
-      ctx.fillStyle = '#ffd89b';
-      ctx.font = '700 8px Inter, system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('CAR', carP.x, carP.y - 7);
+      ctx.stroke();
+
+      const labelY = p.y > this.height - 18 ? p.y - 7 : p.y + 11;
+      const labelX = Math.max(26, Math.min(this.width - 26, p.x));
+      ctx.fillStyle = isActive ? '#ffffff' : 'rgba(225, 234, 248, 0.82)';
+      ctx.fillText(lm.label, labelX, labelY);
     }
 
-    const activeActor = isWalking && walker ? walker : player;
+    // 7. Parked Car Marker (when walking or riding bus) + Active Player Arrow
+    if ((isWalking || ridingBus) && player) {
+      const carP = this.worldToMap(player.pos.x, player.pos.z);
+      ctx.fillStyle = '#f2b866';
+      ctx.fillRect(carP.x - 3, carP.y - 3, 6, 6);
+      ctx.strokeStyle = '#090d18';
+      ctx.lineWidth = 1.0;
+      ctx.strokeRect(carP.x - 3, carP.y - 3, 6, 6);
+    }
+
+    const activeActor = ridingBus
+      ? { pos: ridingBus.pos, yaw: ridingBus.yaw }
+      : isWalking && walker
+        ? walker
+        : player;
     if (activeActor) {
       const cp = this.worldToMap(activeActor.pos.x, activeActor.pos.z);
       const headingCanvasAngle = Math.atan2(Math.cos(activeActor.yaw), Math.sin(activeActor.yaw));
@@ -277,35 +300,24 @@ export class StaticPuneMinimap {
       ctx.translate(cp.x, cp.y);
       ctx.rotate(headingCanvasAngle);
 
-      // Soft vision/headlight cone glow on map
       ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(14, -6);
-      ctx.lineTo(14, 6);
+      ctx.moveTo(7.2, 0);
+      ctx.lineTo(-5.0, -4.6);
+      ctx.lineTo(-2.6, 0);
+      ctx.lineTo(-5.0, 4.6);
       ctx.closePath();
-      ctx.fillStyle = isWalking ? 'rgba(111, 255, 233, 0.28)' : 'rgba(255, 242, 200, 0.22)';
-      ctx.fill();
-
-      // Crisp directional arrow
-      ctx.beginPath();
-      ctx.moveTo(7.5, 0);
-      ctx.lineTo(-5.5, -5.0);
-      ctx.lineTo(-3.0, 0);
-      ctx.lineTo(-5.5, 5.0);
-      ctx.closePath();
-      ctx.fillStyle = isWalking ? '#6fffe9' : '#ffffff';
+      ctx.fillStyle = ridingBus ? '#ffd166' : isWalking ? '#6fffe9' : '#ffffff';
       ctx.fill();
       ctx.strokeStyle = '#0b1020';
-      ctx.lineWidth = 1.4;
+      ctx.lineWidth = 1.3;
       ctx.stroke();
       ctx.restore();
     }
 
-    // North indicator badge
     ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
-    ctx.font = '700 9px Inter, system-ui, sans-serif';
+    ctx.font = '700 8.5px Inter, system-ui, sans-serif';
     ctx.textAlign = 'right';
-    ctx.fillText('N ↑', this.width - 8, 13);
+    ctx.fillText('N ↑', this.width - 8, 12);
 
     ctx.restore();
   }

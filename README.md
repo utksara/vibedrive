@@ -14,12 +14,12 @@ An aesthetic 3D scenic car driving game inspired by the roads of **Pune, India**
 
 ## Home & Destinations
 
-- **Home · Sahyadri Heights (`घर · सह्याद्री हाईट्स`)** — Complete Pune gated residential society with a full perimeter compound wall, security guard cabin, continuous terracotta walking/jogging track, landscaped society garden (octagonal gazebo, stone fountain, benches, flowerbeds & trees), companion Wing B tower, and **Wing A** right beside the entrance. Walk to the Wing A Lift Lobby and press `Enter` (blackout lift cutscene) to enter your spacious **30×30 ft 6th-floor 1-BHK house (Flat 601)** featuring a Living Room (`30×15 ft`), Bedroom (`15×15 ft`), Kitchen (`15×7.5 ft`), Bathroom (`15×7.5 ft`), and an open **East-facing 6th-floor balcony** overlooking Pune.
+- **Home · Sahyadri Heights (`घर · सह्याद्री हाईट्स`)** — Complete Pune gated residential society with a full perimeter compound wall, security guard cabin, continuous terracotta walking/jogging track, landscaped society garden (octagonal gazebo, stone fountain, benches, flowerbeds & trees), companion Wing B tower, and **Wing A** right beside the entrance. Walk to the Wing A Lift Lobby and press `Enter` (blackout lift cutscene) to reach the warm yellow 6th-floor lobby with non-interactable neighbor apartment doors (**Flats 602, 603 & 604**) and your spacious **30×30 ft 6th-floor 1-BHK house (Flat 601)** with bright white interior walls, an interactive hinged main door, Living Room (`30×15 ft`), Bedroom (`15×15 ft`) with a 2-track slideable glass East window and sculpted Table Lamp, Kitchen (`15×7.5 ft`), Bathroom (`15×7.5 ft`), individual wall light switches for every room, and an open **East-facing 6th-floor balcony** overlooking Pune. Press `Q` to open/close the Flat 601 main door and slideable glass Bedroom window, lie down on the bed, sit on the couch, sit on any chair/garden bench, or toggle room lights and the bedroom table lamp (or click the Flat 601 Lights bar while indoors).
 1. **Hilltop Restaurant** *(Edge of City)* — Climbs past high-rises onto a ridge terrace overlooking Pune with climbable stone stairs and terrace deck.
 2. **Sahyadri Waterfall** *(Outskirts of City)* — Leaves the city into misty ghat curves ending at a cascading multi-tier waterfall and climbable basalt boulders.
 3. **Green Neighborhood Cafe (Nearby)** — Shorter drive into a rain-tree & gulmohar canopy lane.
 4. **Green Neighborhood Cafe (Opposite Side of City)** — Full cross-city skyline cruise to a far-side botanical glasshouse cafe.
-5. **Parvati Temple · City Hill (`श्री पार्वती मंदिर`)** *(Middle of City)* — Hilltop ascent crowned by a Peshwa-era Parvati Temple featuring climbable stone steps, open pillared Sabhamandap, Garbhagriha sanctum (Shivalinga, Devi Parvati, and Lord Ganesha with brass Samai oil lamps), tiered Maratha-Nagara Shikhara with golden Kalash and saffron Bhagwa flag, hanging brass Ghanta bell, Deepmal lamp tower, and interactive praying (`P`) surrounded by a 360° vista of Pune.
+5. **Parvati Temple · City Hill (`श्री पार्वती मंदिर`)** *(Middle of City)* — Hilltop ascent crowned by a Peshwa-era Parvati Temple featuring climbable stone steps, open pillared Sabhamandap, Garbhagriha sanctum (Shivalinga, Devi Parvati, and Lord Ganesha with brass Samai oil lamps), tiered Maratha-Nagara Shikhara with golden Kalash and saffron Bhagwa flag, hanging brass Ghanta bell, Deepmal lamp tower, and interactive praying (`Q`) surrounded by a 360° vista of Pune.
 6. **Lonavala Hill Village** *(Beyond NW Highway Tunnel)* — Enter the 267 m Sahyadri Mountain Tunnel at the northwest end of the West Edge Expressway (NH-48) to emerge into a 1.46 km hill-station valley with pitched-roof bungalows, twin alpine lakes (Tungarli Lake & Bhushi Lake) with climbable wooden jetties, smaller explorer lanes, and sparse streetlights for darker starry nights.
 
 ## Highways & City Road Network
@@ -63,9 +63,8 @@ Traffic density and vehicle mix dynamically combine both **timing** and **destin
 - `[` / `]` — Previous / Next Radio Track
 - `M` / `-` / `+` — Mute / Volume Down / Volume Up
 - `H` — Minimal HUD (keeps bottom-left Map visible)
-- `Enter` *(when parked / stopped)* — Step out of car to explore on foot (`WASD` walk, `Space` jump & climb onto cars, decks, temple steps, jetties, boulders & roundabouts, `Shift` jog, Click/Drag mouse or `Q/E` to look around); walk back near your parked car and press `Enter` to board and drive
-- `P` *(on foot at Parvati Temple)* — Pray at `श्री पार्वती मंदिर` (Namaste folded-hands pose, swinging brass temple bell chime + Tanpura drone, and golden aarti glow)
-- `Enter` *(on foot at Sahyadri Heights Wing A Lift)* — Fade-to-black lift cutscene between Ground Floor Lobby and your 6th-Floor 1-BHK Flat 601 (East-facing balcony)
+- `Enter` *(state transitions)* — Step out of / board your parked car, or ride the Sahyadri Heights Wing A Lift (blackout cutscene between Ground Floor Lobby and 6th-Floor Flat 601)
+- `Q` *(unified object interaction on foot)* — Pray at Parvati Temple (`श्री पार्वती मंदिर`), open/close the Flat 601 main door and slideable glass Bedroom window, lie down on the Bedroom bed, sit on the Living Room couch, sit on any Balcony/Study/Dining chair or Society Garden bench, or toggle each Flat 601 room light switch and the Bedroom Table Lamp (press `Q` or move with `WASD`/`Space` to stand/get up)
 - `Esc` — Exit mouse look / Trip Menu
 - `F11` — Fullscreen
 
@@ -83,6 +82,9 @@ Measured live on the packaged Electron binary (`vibedrive-linux-x64/vibedrive`) 
 | **Compact 20×20 ft Flat 601 Floorplan (Living 20×10, Bedroom 10×10, Kitchen 10×5, Bathroom 10×5 ft)** *(2026-12-30)* | **385.0 MB** | 148.2 MB | 611.5 MB | GPU `180.8 MB`, Renderer `81.9 MB`, Main `72.0 MB`, Helpers `50.2 MB` |
 | **Enter Key Binding for Wing A Lift** *(2026-12-30)* | **351.5 MB** | 120.8 MB | 575.9 MB | GPU `145.2 MB`, Renderer `83.5 MB`, Main `72.4 MB`, Helpers `50.4 MB` |
 | **Spacious 30×30 ft Flat 601 Floorplan (Living 30×15, Bedroom 15×15, Kitchen 15×7.5, Bathroom 15×7.5 ft)** *(2026-12-30)* | **384.1 MB** | 147.2 MB | 611.4 MB | GPU `180.4 MB`, Renderer `81.3 MB`, Main `71.7 MB`, Helpers `50.7 MB` |
+| **Unified Q Object Interaction (Pray/Bed/Couch/Chairs) + White House Interior & Yellow Lobby** *(2026-12-30)* | **349.2 MB** | 119.9 MB | 573.6 MB | GPU `145.2 MB`, Renderer `82.1 MB`, Main `71.5 MB`, Helpers `50.4 MB` |
+| **Flat 601 Per-Room Light Switches + Interactive Bedroom Table Lamp** *(2026-12-30)* | **385.5 MB** | 149.1 MB | 612.9 MB | GPU `179.8 MB`, Renderer `82.9 MB`, Main `72.1 MB`, Helpers `50.7 MB` |
+| **Flat 601 Hinged Door + Slideable Glass Bedroom Window + 6th-Floor Neighbor Doors (Flats 602–604)** *(2026-12-30)* | **353.5 MB** | 121.2 MB | 578.2 MB | GPU `146.6 MB`, Renderer `84.0 MB`, Main `72.2 MB`, Helpers `50.7 MB` |
 
 ## Development
 

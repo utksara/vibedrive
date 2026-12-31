@@ -372,6 +372,157 @@ function pickSpeciesForHabitat(speciesList, zone, rand) {
   return pool[Math.floor(rand() * pool.length)];
 }
 
+function treeHashRand(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// Procedural furrowed woody tree bark texture
+function createBarkTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  const rand = treeHashRand(99211);
+
+  ctx.fillStyle = '#c8bfb4';
+  ctx.fillRect(0, 0, 128, 256);
+  for (let i = 0; i < 160; i++) {
+    const x = rand() * 128;
+    const y = rand() * 256;
+    const h = 22 + rand() * 68;
+    const w = 1.5 + rand() * 3.5;
+    ctx.fillStyle = rand() < 0.55 ? 'rgba(62, 46, 34, 0.42)' : 'rgba(225, 214, 198, 0.25)';
+    ctx.fillRect(x, y, w, h);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// Realistic alpha-cutout botanical leaf-sprig cluster texture (stems + layered pointed leaves + natural sky gaps!)
+function createLeafClusterTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  const rand = treeHashRand(55109);
+  ctx.clearRect(0, 0, 256, 256);
+
+  // Subtle dark central twigs radiating into the leaf cluster
+  ctx.strokeStyle = 'rgba(72, 56, 38, 0.92)';
+  ctx.lineCap = 'round';
+  const twigs = [
+    [128, 218, 128, 52, 4.2],
+    [128, 172, 66, 98, 2.8],
+    [128, 168, 192, 96, 2.8],
+    [128, 126, 78, 62, 2.2],
+    [128, 124, 180, 64, 2.2]
+  ];
+  for (const [x0, y0, x1, y1, lw] of twigs) {
+    ctx.lineWidth = lw;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.quadraticCurveTo((x0 + x1) * 0.5 + (rand() - 0.5) * 14, (y0 + y1) * 0.5, x1, y1);
+    ctx.stroke();
+  }
+
+  // Paint ~78 overlapping natural elliptical leaves with subtle shade variation & crisp sunlit tips!
+  for (let i = 0; i < 78; i++) {
+    const ang = rand() * Math.PI * 2;
+    const rad = Math.pow(rand(), 0.62) * 86;
+    const lx = 128 + Math.cos(ang) * rad;
+    const ly = 124 + Math.sin(ang) * rad * 0.92;
+    const leafLen = 18 + rand() * 19;
+    const leafW = 7 + rand() * 7.5;
+    const rot = ang + (rand() - 0.5) * 1.1;
+
+    // Bright neutral-tinted green/grey values so species material color multiplies accurately!
+    const lum = 152 + Math.floor(rand() * 92);
+    const gBoost = Math.min(255, lum + 18);
+    const bDrop = Math.max(80, lum - 26);
+
+    ctx.save();
+    ctx.translate(lx, ly);
+    ctx.rotate(rot);
+    ctx.fillStyle = `rgb(${lum - 8}, ${gBoost}, ${bDrop})`;
+    ctx.beginPath();
+    ctx.moveTo(-leafLen * 0.5, 0);
+    ctx.quadraticCurveTo(0, -leafW, leafLen * 0.5, 0);
+    ctx.quadraticCurveTo(0, leafW, -leafLen * 0.5, 0);
+    ctx.closePath();
+    ctx.fill();
+
+    // Fine leaf midrib vein
+    ctx.strokeStyle = `rgba(${Math.min(255, lum + 24)}, ${Math.min(255, gBoost + 24)}, ${bDrop}, 0.55)`;
+    ctx.lineWidth = 1.0;
+    ctx.beginPath();
+    ctx.moveTo(-leafLen * 0.42, 0);
+    ctx.lineTo(leafLen * 0.38, 0);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+// 3D Multi-Card Crossed Leaf-Sprig Cluster BufferGeometry (4 intersecting angled leaf cards with smooth outward normals!)
+function createFoliageSprigGeometry() {
+  const positions = [];
+  const normals = [];
+  const uvs = [];
+  const indices = [];
+
+  const planes = [
+    { rx: 0.16, ry: 0.0, rz: 0.1, s: 1.08 },
+    { rx: -0.14, ry: Math.PI / 3, rz: -0.12, s: 1.02 },
+    { rx: 0.18, ry: (2 * Math.PI) / 3, rz: 0.14, s: 1.0 },
+    { rx: Math.PI * 0.44, ry: 0.4, rz: 0.1, s: 0.96 } // Horizontal canopy crown cap card!
+  ];
+
+  const corners = [
+    [-1, -1, 0, 0, 0],
+    [1, -1, 0, 1, 0],
+    [1, 1, 0, 1, 1],
+    [-1, 1, 0, 0, 1]
+  ];
+  const euler = new THREE.Euler();
+  const vec = new THREE.Vector3();
+  const norm = new THREE.Vector3();
+
+  for (const pl of planes) {
+    euler.set(pl.rx, pl.ry, pl.rz);
+    const base = positions.length / 3;
+    for (const [cx, cy, cz, u, v] of corners) {
+      vec.set(cx * pl.s, cy * pl.s, cz).applyEuler(euler);
+      positions.push(vec.x, vec.y, vec.z);
+      // Soft canopy dome normal prevents harsh dark flat-plane shading!
+      norm.set(vec.x, vec.y + 0.48, vec.z).normalize();
+      normals.push(norm.x, norm.y, norm.z);
+      uvs.push(u, v);
+    }
+    indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  return geo;
+}
+
 // 3. Render all real-photo simplified tree species into world.js with GPU InstancedMesh batching!
 export class NativePuneTreeSystem {
   constructor() {
@@ -384,20 +535,25 @@ export class NativePuneTreeSystem {
   buildIntoWorld(map, root, rand) {
     const placementsBySlug = new Map(this.speciesList.map((s) => [s.slug, []]));
     const bySlug = new Map(this.speciesList.map((s) => [s.slug, s]));
+    const cafe1 = map.nodes.cafe_nearby;
+    const cafe2 = map.nodes.cafe_opposite;
+    const home = map.nodes.home;
+    const wf = map.nodes.waterfall;
+    const lon = map.nodes.lonavala;
+
+    const isInsideHomeCompound = (x, z) =>
+      x > home.x - 68 && x < home.x + 68 && z > home.z + 10 && z < home.z + 120;
+
     const addPlacement = (slug, x, y, z, scaleMul, yaw) => {
       if (map.isInsideParkingLot && map.isInsideParkingLot(x, z, null, 3.8)) return;
       if (map.isInsideLake && map.isInsideLake(x, z, 10)) return;
       // Keep Sahyadri tunnel bore & portal mouths cleanly clear of trees
-      if (x > -1205 && x < -1015 && z < -1095 && z > -1415) return;
+      if (x > -2050 && x < -1850 && z < -1930 && z > -2260) return;
       const arr = placementsBySlug.get(slug);
       if (arr) arr.push({ x, y, z, scaleMul, yaw });
     };
 
     // A. Landmark signature trees matching Pune's real botanical icons!
-    // Iconic broad Banyan beside Banyan Courtyard Cafe & Home courtyard
-    const cafe1 = map.nodes.cafe_nearby;
-    const cafe2 = map.nodes.cafe_opposite;
-    const home = map.nodes.home;
     if (bySlug.has('banyan')) {
       addPlacement('banyan', cafe1.x - 16, map.getHeightAt(cafe1.x - 16, cafe1.z + 18), cafe1.z + 18, 1.25, 0.4);
       addPlacement('banyan', cafe2.x - 20, map.getHeightAt(cafe2.x - 20, cafe2.z + 16), cafe2.z + 16, 1.18, 1.9);
@@ -412,7 +568,7 @@ export class NativePuneTreeSystem {
       addPlacement('bahava_golden_shower', cafe2.x + 10, map.getHeightAt(cafe2.x + 10, cafe2.z + 22), cafe2.z + 22, 1.12, 2.2);
     }
 
-    // B. Roadside avenue, ghat & Lonavala village trees along every road edge
+    // B. Roadside avenue, Old City shade, ghat & Lonavala village trees along every road edge
     for (const edge of map.edges) {
       if (edge.style === 'tunnel') continue;
       const isGreen =
@@ -421,48 +577,46 @@ export class NativePuneTreeSystem {
         edge.style === 'tekdi_climb' ||
         edge.style === 'village_lane' ||
         edge.style === 'village_highway';
-      const step = isGreen ? 2 : 3;
+      const isOldCity = edge.style === 'old_city_lane';
+      const step = isGreen ? 3 : isOldCity ? 5 : 4;
 
       let zone = 'avenue';
       if (edge.style === 'ghat_road' || edge.style === 'village_lane') zone = 'riparian';
-      else if (edge.style === 'green_lane' || edge.style === 'village_highway') zone = 'courtyard';
+      else if (edge.style === 'green_lane' || edge.style === 'village_highway' || isOldCity) zone = 'courtyard';
       else if (edge.style === 'tekdi_climb' || edge.style === 'hilltop_climb') zone = 'dry_hill';
 
       for (let i = 2; i < edge.samples.length - 2; i += step) {
         const s = edge.samples[i];
         for (const side of [-1, 1]) {
-          if (rand() > (isGreen ? 0.78 : 0.44)) continue;
-          const lat = side * (edge.width * 0.5 + 5.2 + rand() * 7.0);
+          if (rand() > (isGreen ? 0.72 : isOldCity ? 0.36 : 0.42)) continue;
+          const lat = side * (edge.width * 0.5 + (isOldCity ? 3.8 + rand() * 3.0 : 5.4 + rand() * 7.2));
           const wp = s.pos.clone().addScaledVector(s.right, lat);
-          if (map.getRoadDistanceAt(wp.x, wp.z) < 13.0) continue;
-
-          // Keep clear of buildings
-          if (wp.x > -66 && wp.x < 66 && wp.z > 670 && wp.z < 774) continue;
+          if (map.getRoadDistanceAt(wp.x, wp.z) < (isOldCity ? 8.5 : 13.5)) continue;
+          if (isInsideHomeCompound(wp.x, wp.z)) continue;
           if (
             map.buildingColliders.some(
-              (b) => wp.x > b.minX - 4 && wp.x < b.maxX + 4 && wp.z > b.minZ - 4 && wp.z < b.maxZ + 4
+              (b) => wp.x > b.minX - 4.2 && wp.x < b.maxX + 4.2 && wp.z > b.minZ - 4.2 && wp.z < b.maxZ + 4.2
             )
           ) {
             continue;
           }
 
           const y = map.getHeightAt(wp.x, wp.z);
-          // On West Hill vs East City boulevard: dry-hill species on West slope, flowering/avenue species on East!
           const sideZone =
             edge.style === 'hill_west_city_east' ? (wp.x < s.pos.x ? 'dry_hill' : 'avenue') : zone;
           const sp = pickSpeciesForHabitat(this.speciesList, sideZone, rand);
-          const scaleMul = 0.8 + rand() * 0.42;
+          const scaleMul = isOldCity ? 0.72 + rand() * 0.28 : 0.82 + rand() * 0.42;
           addPlacement(sp.slug, wp.x, y, wp.z, scaleMul, rand() * Math.PI * 2);
         }
       }
     }
 
-    // C. Scattered Sahyadri hillside, Vetal Tekdi, Waterfall ravine, and Green Neighborhood groves
-    for (let i = 0; i < 460; i++) {
-      const x = (rand() - 0.5) * 2320;
-      const z = (rand() - 0.5) * 2320;
+    // C. Scattered Sahyadri hillside, Parvati Hill, Waterfall ravine, and Green Neighborhood groves
+    for (let i = 0; i < 620; i++) {
+      const x = -2100 + rand() * 4100;
+      const z = -1950 + rand() * 3700;
       if (map.getRoadDistanceAt(x, z) < 18) continue;
-      if (x > -66 && x < 66 && z > 670 && z < 774) continue;
+      if (isInsideHomeCompound(x, z)) continue;
       if (
         map.buildingColliders.some(
           (b) => x > b.minX - 5 && x < b.maxX + 5 && z > b.minZ - 5 && z < b.maxZ + 5
@@ -472,8 +626,9 @@ export class NativePuneTreeSystem {
       }
 
       const y = map.getHeightAt(x, z);
-      const nearWaterfall = Math.hypot(x - -940, z - -940) < 380;
-      const nearGreenCafe = Math.hypot(x - 470, z - 360) < 230 || Math.hypot(x - 540, z - -740) < 250;
+      const nearWaterfall = wf && Math.hypot(x - wf.x, z - wf.z) < 420;
+      const nearGreenCafe =
+        Math.hypot(x - cafe1.x, z - cafe1.z) < 280 || Math.hypot(x - cafe2.x, z - cafe2.z) < 290;
       const onHill = y > 6.5;
 
       if (!nearWaterfall && !nearGreenCafe && !onHill) continue;
@@ -488,36 +643,42 @@ export class NativePuneTreeSystem {
     }
 
     // C2. Lush Lonavala Hill-Station Valley, Lakeside & Surrounding Sahyadri Mountain Groves!
-    for (let i = 0; i < 360; i++) {
-      const x = -2120 + rand() * 1480;
-      const z = -3120 + rand() * 1740;
-      if (map.getRoadDistanceAt(x, z) < 16) continue;
-      if (map.isInsideLake && map.isInsideLake(x, z, 12)) continue;
-      if (
-        map.buildingColliders.some(
-          (b) => x > b.minX - 4.5 && x < b.maxX + 4.5 && z > b.minZ - 4.5 && z < b.maxZ + 4.5
-        )
-      ) {
-        continue;
+    if (lon) {
+      for (let i = 0; i < 360; i++) {
+        const x = lon.x - 760 + rand() * 1480;
+        const z = lon.z - 800 + rand() * 1740;
+        if (map.getRoadDistanceAt(x, z) < 16) continue;
+        if (map.isInsideLake && map.isInsideLake(x, z, 12)) continue;
+        if (
+          map.buildingColliders.some(
+            (b) => x > b.minX - 4.5 && x < b.maxX + 4.5 && z > b.minZ - 4.5 && z < b.maxZ + 4.5
+          )
+        ) {
+          continue;
+        }
+        const y = map.getHeightAt(x, z);
+        const nearLake = map.isInsideLake && map.isInsideLake(x, z, 85);
+        const zone = nearLake ? 'riparian' : y > 44 ? 'ghat' : 'courtyard';
+        const sp = pickSpeciesForHabitat(this.speciesList, zone, rand);
+        addPlacement(sp.slug, x, y, z, 0.85 + rand() * 0.55, rand() * Math.PI * 2);
       }
-      const y = map.getHeightAt(x, z);
-      const nearLake = map.isInsideLake && map.isInsideLake(x, z, 85);
-      const zone = nearLake ? 'riparian' : y > 44 ? 'ghat' : 'courtyard';
-      const sp = pickSpeciesForHabitat(this.speciesList, zone, rand);
-      addPlacement(sp.slug, x, y, z, 0.85 + rand() * 0.55, rand() * Math.PI * 2);
     }
 
-    // D. Build batched InstancedMesh geometry per species from each saved simplified 3D spec!
-    const trunkGeo = new THREE.CylinderGeometry(0.62, 1.08, 1.0, 7);
-    const branchGeo = new THREE.CylinderGeometry(0.45, 0.82, 1.0, 5);
-    const rootGeo = new THREE.CylinderGeometry(0.28, 0.42, 1.0, 5);
-    const lobeGeo = new THREE.IcosahedronGeometry(1.0, 1);
-    const blossomGeo = new THREE.ConeGeometry(0.62, 1.45, 6);
-    blossomGeo.rotateX(Math.PI); // Drooping golden raceme sprays for Bahava (Cassia fistula)!
+    // D. Build realistic branching trees with textured bark, primary+secondary limbs, and alpha-tested leaf-sprig foliage!
+    const barkTex = createBarkTexture();
+    const leafTex = createLeafClusterTexture();
+    const trunkGeo = new THREE.CylinderGeometry(0.56, 1.18, 1.0, 7);
+    const branchGeo = new THREE.CylinderGeometry(0.38, 0.86, 1.0, 5);
+    const twigGeo = new THREE.CylinderGeometry(0.24, 0.65, 1.0, 4);
+    const rootGeo = new THREE.CylinderGeometry(0.26, 0.42, 1.0, 5);
+    const sprigGeo = createFoliageSprigGeometry();
+    const blossomGeo = new THREE.ConeGeometry(0.52, 1.45, 6);
+    blossomGeo.rotateX(Math.PI);
 
     const dummy = new THREE.Object3D();
     const upAxis = new THREE.Vector3(0, 1, 0);
     const dirVec = new THREE.Vector3();
+    const subDir = new THREE.Vector3();
     const quat = new THREE.Quaternion();
 
     this.foliageMaterials = [];
@@ -534,30 +695,40 @@ export class NativePuneTreeSystem {
       const baseH = geoSpec.baseHeightMeters || 10.0;
       const trunkRatio = geoSpec.trunkRatio || 0.34;
       const rBot = geoSpec.trunkRadiusBottom || 0.036;
-      const branchCount = Math.max(2, Math.min(5, geoSpec.branchCount || 3));
+      const branchCount = Math.max(3, Math.min(5, geoSpec.branchCount || 4));
       const lobes = geoSpec.crownLobes || [];
 
       const barkMat = new THREE.MeshStandardMaterial({
+        map: barkTex,
         color: pal.barkColor || '#5c4838',
-        roughness: 0.94
+        roughness: 0.94,
+        metalness: 0.0
       });
       const primaryFoliageMat = new THREE.MeshStandardMaterial({
+        map: leafTex,
         color: pal.foliageColor || '#39623a',
-        roughness: 0.88
+        alphaTest: 0.44,
+        side: THREE.DoubleSide,
+        roughness: 0.86,
+        metalness: 0.0
       });
       const secondaryFoliageMat = new THREE.MeshStandardMaterial({
+        map: leafTex,
         color: pal.secondaryFoliageColor || '#53824f',
-        roughness: 0.86
+        alphaTest: 0.44,
+        side: THREE.DoubleSide,
+        roughness: 0.84,
+        metalness: 0.0
       });
       primaryFoliageMat.userData.baseColor = new THREE.Color(pal.foliageColor || '#39623a');
       secondaryFoliageMat.userData.baseColor = new THREE.Color(pal.secondaryFoliageColor || '#53824f');
       this.foliageMaterials.push(primaryFoliageMat, secondaryFoliageMat);
 
-      // 1. Main trunks
+      // 1. Flared textured bark main trunks
       const trunkInst = new THREE.InstancedMesh(trunkGeo, barkMat, list.length);
       list.forEach((p, idx) => {
         const H = baseH * p.scaleMul;
-        const trunkH = H * (trunkRatio + 0.14);
+        const trunkH = H * (trunkRatio + 0.12);
         const radius = H * rBot;
         dummy.position.set(p.x, p.y + trunkH * 0.45, p.z);
         dummy.rotation.set(0, p.yaw, 0);
@@ -568,17 +739,22 @@ export class NativePuneTreeSystem {
       trunkInst.instanceMatrix.needsUpdate = true;
       root.add(trunkInst);
 
-      // 2. Angled structural Y-branches rising from trunk top into crown lobes
+      // 2. Primary spreading boughs + forked secondary sub-branches reaching cleanly into leaf clusters!
       const branchInst = new THREE.InstancedMesh(branchGeo, barkMat, list.length * branchCount);
+      const twigInst = new THREE.InstancedMesh(twigGeo, barkMat, list.length * branchCount * 2);
+      const branchTipSprigs = [];
       let bIdx = 0;
+      let tIdx = 0;
+
       for (const p of list) {
         const H = baseH * p.scaleMul;
         const forkY = p.y + H * (trunkRatio + 0.02);
-        const bLen = H * 0.24;
-        const bRad = H * rBot * 0.46;
+        const bLen = H * 0.28;
+        const bRad = H * rBot * 0.48;
+
         for (let k = 0; k < branchCount; k++) {
-          const ang = p.yaw + (k / branchCount) * Math.PI * 2;
-          const tilt = geoSpec.aerialRoots ? 0.88 : 0.62;
+          const ang = p.yaw + (k / branchCount) * Math.PI * 2 + (k % 2 ? 0.14 : -0.1);
+          const tilt = geoSpec.aerialRoots ? 0.92 : 0.64 + (k % 2) * 0.1;
           dirVec.set(Math.cos(ang) * Math.sin(tilt), Math.cos(tilt), Math.sin(ang) * Math.sin(tilt)).normalize();
           quat.setFromUnitVectors(upAxis, dirVec);
           dummy.position.set(
@@ -590,12 +766,45 @@ export class NativePuneTreeSystem {
           dummy.scale.set(bRad, bLen, bRad);
           dummy.updateMatrix();
           branchInst.setMatrixAt(bIdx++, dummy.matrix);
+
+          const tipX = p.x + dirVec.x * bLen * 0.92;
+          const tipY = forkY + dirVec.y * bLen * 0.92;
+          const tipZ = p.z + dirVec.z * bLen * 0.92;
+
+          // 2 forked secondary sub-branches per primary limb!
+          for (const forkSign of [-1, 1]) {
+            const sAng = ang + forkSign * 0.52;
+            const sTilt = Math.max(0.28, tilt + forkSign * 0.22);
+            const sLen = bLen * 0.66;
+            subDir.set(Math.cos(sAng) * Math.sin(sTilt), Math.cos(sTilt), Math.sin(sAng) * Math.sin(sTilt)).normalize();
+            quat.setFromUnitVectors(upAxis, subDir);
+            dummy.position.set(
+              tipX + subDir.x * sLen * 0.5,
+              tipY + subDir.y * sLen * 0.5,
+              tipZ + subDir.z * sLen * 0.5
+            );
+            dummy.quaternion.copy(quat);
+            dummy.scale.set(bRad * 0.56, sLen, bRad * 0.56);
+            dummy.updateMatrix();
+            twigInst.setMatrixAt(tIdx++, dummy.matrix);
+
+            branchTipSprigs.push({
+              x: tipX + subDir.x * sLen * 0.95,
+              y: tipY + subDir.y * sLen * 0.95,
+              z: tipZ + subDir.z * sLen * 0.95,
+              r: H * (0.17 + (k % 2) * 0.03),
+              rotY: sAng,
+              tiltZ: forkSign * 0.16,
+              secondary: forkSign > 0
+            });
+          }
         }
       }
       branchInst.instanceMatrix.needsUpdate = true;
-      root.add(branchInst);
+      twigInst.instanceMatrix.needsUpdate = true;
+      root.add(branchInst, twigInst);
 
-      // 3. Banyan hanging aerial prop roots reaching from outer canopy down to the ground!
+      // 3. Banyan hanging aerial prop roots reaching down to the ground
       if (geoSpec.aerialRoots) {
         const rootsPerTree = 5;
         const rootInst = new THREE.InstancedMesh(rootGeo, barkMat, list.length * rootsPerTree);
@@ -617,37 +826,58 @@ export class NativePuneTreeSystem {
         root.add(rootInst);
       }
 
-      // 4. Simplified 3D photo-derived crown lobes (split cleanly into primary & secondary tones!)
-      const primaryLobes = lobes.filter((l) => l.tone !== 'secondary');
-      const secondaryLobes = lobes.filter((l) => l.tone === 'secondary');
+      // 4. Layered realistic alpha-cutout Leaf-Sprig Foliage Clusters (at branch tips + crown lobes!)
+      const primarySprigs = [];
+      const secondarySprigs = [];
 
-      const buildLobeBatch = (lobeDefs, mat) => {
-        if (!lobeDefs.length) return;
-        const inst = new THREE.InstancedMesh(lobeGeo, mat, list.length * lobeDefs.length);
-        let lIdx = 0;
-        for (const p of list) {
-          const H = baseH * p.scaleMul;
-          const cosY = Math.cos(p.yaw);
-          const sinY = Math.sin(p.yaw);
-          for (let j = 0; j < lobeDefs.length; j++) {
-            const l = lobeDefs[j];
-            const rxOff = (l.dx * cosY - l.dz * sinY) * H;
-            const rzOff = (l.dx * sinY + l.dz * cosY) * H;
-            dummy.position.set(p.x + rxOff, p.y + l.dy * H, p.z + rzOff);
-            dummy.rotation.set(0, p.yaw + j * 1.1, 0);
-            dummy.scale.set(l.rx * H, l.ry * H, l.rz * H);
-            dummy.updateMatrix();
-            inst.setMatrixAt(lIdx++, dummy.matrix);
-          }
+      for (const bs of branchTipSprigs) {
+        (bs.secondary ? secondarySprigs : primarySprigs).push({
+          x: bs.x, y: bs.y, z: bs.z,
+          sx: bs.r * 1.12, sy: bs.r * 0.92, sz: bs.r * 1.12,
+          rx: bs.tiltZ, ry: bs.rotY, rz: -bs.tiltZ * 0.7
+        });
+      }
+      for (const p of list) {
+        const H = baseH * p.scaleMul;
+        const cosY = Math.cos(p.yaw);
+        const sinY = Math.sin(p.yaw);
+        for (let j = 0; j < lobes.length; j++) {
+          const l = lobes[j];
+          const rxOff = (l.dx * cosY - l.dz * sinY) * H;
+          const rzOff = (l.dx * sinY + l.dz * cosY) * H;
+          const targetArr = l.tone === 'secondary' ? secondarySprigs : primarySprigs;
+          targetArr.push({
+            x: p.x + rxOff,
+            y: p.y + l.dy * H,
+            z: p.z + rzOff,
+            sx: l.rx * H * 0.96,
+            sy: l.ry * H * 0.92,
+            sz: l.rz * H * 0.96,
+            rx: ((j % 3) - 1) * 0.14,
+            ry: p.yaw + j * 1.15,
+            rz: (((j + 1) % 3) - 1) * 0.12
+          });
+        }
+      }
+
+      const mountSprigBatch = (arr, mat) => {
+        if (!arr.length) return;
+        const inst = new THREE.InstancedMesh(sprigGeo, mat, arr.length);
+        for (let i = 0; i < arr.length; i++) {
+          const s = arr[i];
+          dummy.position.set(s.x, s.y, s.z);
+          dummy.rotation.set(s.rx, s.ry, s.rz);
+          dummy.scale.set(s.sx, s.sy, s.sz);
+          dummy.updateMatrix();
+          inst.setMatrixAt(i, dummy.matrix);
         }
         inst.instanceMatrix.needsUpdate = true;
         root.add(inst);
       };
+      mountSprigBatch(primarySprigs, primaryFoliageMat);
+      mountSprigBatch(secondarySprigs, secondaryFoliageMat);
 
-      buildLobeBatch(primaryLobes, primaryFoliageMat);
-      buildLobeBatch(secondaryLobes, secondaryFoliageMat);
-
-      // 5. Golden-yellow cascading flower clusters (e.g., Bahava / Cassia fistula!)
+      // 5. Golden-yellow cascading flower clusters (Bahava / Cassia fistula)
       if (pal.blossomColor && pal.blossomDensity > 0.1) {
         const clustersPerTree = 5;
         const blossomMat = new THREE.MeshStandardMaterial({

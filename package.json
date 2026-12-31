@@ -5,6 +5,7 @@
   "main": "electron/main.cjs",
   "scripts": {
     "dev": "vite",
+    "compile:static": "node scripts/compile_static_world.mjs",
     "build": "vite build",
     "start": "electron .",
     "trees:process": "python3 scripts/process_trees.py",

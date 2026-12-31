@@ -187,8 +187,8 @@
         <button id="btn-walk-lift" class="hud-chip lift-chip hidden" title="Take Lift (Enter)">
           Take Lift (Enter)
         </button>
-        <button id="btn-walk-pray" class="hud-chip pray-chip hidden" title="Pray at Parvati Temple (P)">
-          Pray at Temple (P)
+        <button id="btn-walk-interact" class="hud-chip pray-chip hidden" title="Interact with Object (Q)">
+          Interact (Q)
         </button>
         <button id="btn-walk-pov" class="hud-chip" title="Toggle 3rd-Person / 1st-Person Human POV (C)">
           POV: 3rd Person
@@ -199,15 +199,46 @@
         <button id="btn-walk-menu" class="hud-chip" title="Trip Menu">Menu</button>
       </div>
 
+      <div id="flat-lights-bar" class="flat-lights-bar glass-card hidden">
+        <span class="flat-lights-label">FLAT 601 LIGHTS</span>
+        <button type="button" class="light-pill active" data-light="living">Living</button>
+        <button type="button" class="light-pill active" data-light="bedroom">Bedroom</button>
+        <button type="button" class="light-pill active" data-light="table_lamp">Table Lamp</button>
+        <button type="button" class="light-pill active" data-light="kitchen">Kitchen</button>
+        <button type="button" class="light-pill active" data-light="bathroom">Bathroom</button>
+      </div>
+
       <div class="walk-bottom-prompt">
         <div id="walk-prompt-pill" class="glass-card walk-prompt-card near">
           <div id="walk-prompt-main" class="walk-prompt-main">
             Press <kbd>Enter</kbd> to get back in car &amp; drive home
           </div>
           <div class="walk-prompt-sub">
-            WASD Walk · Space Jump/Climb · Shift Jog · Enter Car/Lift · P Pray (Temple) · Mouse/QE Look · C POV
+            WASD Walk · Space Jump/Climb · Click Object to Select · Q Interact · Enter Car/Lift/Bus · C POV
           </div>
         </div>
+      </div>
+      <div id="walk-reticle" class="walk-reticle hidden"></div>
+    </div>
+
+    <!-- RIDING MAHARASHTRA BUS HUD (Minimal silent passenger HUD — NO arrival announcements/notifications!) -->
+    <div id="bus-hud" class="hud hidden">
+      <div class="hud-top-left">
+        <div class="glass-card task-card">
+          <div class="task-row">
+            <span id="bus-hud-badge" class="task-badge">PMPML CITY BUS · 1</span>
+            <span id="bus-hud-area" class="hud-distance">Pune</span>
+          </div>
+          <div class="route-title">Look at the interior LED screen &amp; windows</div>
+          <div class="meta-row">
+            <span class="meta-item">Press Enter during 5s stop to get off</span>
+            <span class="meta-sep">•</span>
+            <span class="meta-item">Mouse Drag to look around</span>
+          </div>
+        </div>
+      </div>
+      <div class="hud-top-right">
+        <button id="btn-bus-menu" class="hud-chip" title="Trip Menu (Esc)">Menu</button>
       </div>
     </div>
 

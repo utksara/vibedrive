@@ -36,6 +36,7 @@ export class FirstPersonWalker {
     this.prayTimer = 0;
     this.prayDuration = 3.8;
     this.prayTargetYaw = 0;
+    this.postureState = null; // { mode: 'sit' | 'lie', obj, standX, standY, standZ }
     this.liftState = null; // { startPos, endPos, endYaw, t, duration, goingUp, lastStep, onFloorTick, onComplete }
 
     // Camera view mode on foot: 'third_person' (watch human step out & walk!) | 'first_person' (human eye POV)
@@ -253,7 +254,9 @@ export class FirstPersonWalker {
     this.animState = 'none';
     this.climbState = null;
     this.liftState = null;
+    this.postureState = null;
     this.prayTimer = 0;
+    this.group.rotation.set(0, targetYaw, 0);
     this.pos.set(targetX, targetY, targetZ);
     this.yaw = targetYaw;
     this.pitch = 0.02;
@@ -291,8 +294,56 @@ export class FirstPersonWalker {
     return this.prayTimer > 0;
   }
 
+  isInPosture() {
+    return Boolean(this.postureState);
+  }
+
+  getPosture() {
+    return this.postureState;
+  }
+
+  startPosture(obj) {
+    if (!obj || this.animState !== 'none' || this.climbState || this.liftState) return false;
+    const standX = obj.standX !== undefined ? obj.standX : this.pos.x;
+    const standY = obj.standY !== undefined ? obj.standY : this.pos.y;
+    const standZ = obj.standZ !== undefined ? obj.standZ : this.pos.z;
+    this.postureState = {
+      mode: obj.mode || 'sit',
+      obj,
+      seatYaw: obj.seatYaw || 0,
+      standX,
+      standY,
+      standZ
+    };
+    this.pos.set(obj.seatX, obj.seatY, obj.seatZ);
+    this.yaw = obj.seatYaw || 0;
+    this.pitch = obj.mode === 'lie' ? 0.42 : 0.04;
+    this.vy = 0;
+    this.isGrounded = true;
+    this.isMoving = false;
+    this.prayTimer = 0;
+    this.cameraInitialized = false;
+    this._syncMesh(0);
+    return true;
+  }
+
+  exitPosture() {
+    if (!this.postureState) return false;
+    const st = this.postureState;
+    this.postureState = null;
+    this.pos.set(st.standX, st.standY, st.standZ);
+    this.pitch = 0.02;
+    this.vy = 0;
+    this.isGrounded = true;
+    this.isMoving = false;
+    this.group.rotation.set(0, this.yaw, 0);
+    this.cameraInitialized = false;
+    this._syncMesh(0);
+    return true;
+  }
+
   startPrayer(targetX, targetZ) {
-    if (this.animState !== 'none' || this.climbState) return false;
+    if (this.animState !== 'none' || this.climbState || this.postureState) return false;
     this.prayTargetYaw = Math.atan2(targetX - this.pos.x, targetZ - this.pos.z);
     this.prayTimer = this.prayDuration;
     this.isMoving = false;
@@ -490,6 +541,19 @@ export class FirstPersonWalker {
         if (doneCb) doneCb();
       }
       return;
+    }
+
+    if (this.postureState) {
+      const movePressed =
+        Boolean(input.forward || input.backward || input.strafeLeft || input.strafeRight || jumpPressed);
+      if (movePressed) {
+        this.exitPosture();
+      } else {
+        this.isMoving = false;
+        this.vy = 0;
+        this._syncMesh(dt);
+        return;
+      }
     }
 
     if (this.prayTimer > 0) {
@@ -736,10 +800,41 @@ export class FirstPersonWalker {
   }
 
   _syncMesh(dt) {
-    this.group.position.set(this.pos.x, this.pos.y, this.pos.z);
-    this.group.rotation.y = this.yaw;
-
     const damp = dt > 0 ? Math.min(1, dt * 14) : 1;
+
+    if (this.postureState) {
+      const p = this.postureState;
+      this.group.rotation.order = 'YXZ';
+      if (p.mode === 'lie') {
+        // Lying flat on back on the Queen mattress: head on South pillows, feet North, facing UP!
+        this.group.position.set(this.pos.x, this.pos.y + 0.08, this.pos.z);
+        this.group.rotation.set(-Math.PI / 2, p.seatYaw, 0);
+        this.leftLegPivot.rotation.x = 0.04;
+        this.rightLegPivot.rotation.x = -0.04;
+        this.leftArmPivot.rotation.x = 0;
+        this.rightArmPivot.rotation.x = 0;
+        this.leftArmPivot.rotation.z = 0.16;
+        this.rightArmPivot.rotation.z = -0.16;
+        this.upperBody.rotation.x = 0;
+        this.upperBody.position.y = Math.sin(this.idleTime * 1.8) * 0.008;
+      } else {
+        // Seated cleanly on Chair, Balcony Chair, Dining Chair, Study Chair, Garden Bench, or Couch!
+        this.group.position.set(this.pos.x, this.pos.y - 0.38, this.pos.z);
+        this.group.rotation.set(0, p.seatYaw, 0);
+        this.leftLegPivot.rotation.x = -1.42;
+        this.rightLegPivot.rotation.x = -1.42;
+        this.leftArmPivot.rotation.x = -0.42;
+        this.rightArmPivot.rotation.x = -0.42;
+        this.leftArmPivot.rotation.z = 0.06;
+        this.rightArmPivot.rotation.z = -0.06;
+        this.upperBody.rotation.x = -0.05;
+        this.upperBody.position.y = Math.sin(this.idleTime * 2.0) * 0.006;
+      }
+      return;
+    }
+
+    this.group.position.set(this.pos.x, this.pos.y, this.pos.z);
+    this.group.rotation.set(0, this.yaw, 0);
 
     if (this.prayTimer > 0) {
       // Reverent Namaste (Anjali Mudra) folded-hands prayer pose with gentle head/torso bow!
@@ -809,7 +904,30 @@ export class FirstPersonWalker {
     const cosP = Math.cos(this.pitch);
 
     if (this.viewMode === 'first_person' && this.animState === 'none') {
-      // Immersive human eye-level first-person POV
+      // Immersive human eye-level first-person POV (adapts naturally when sitting or lying down!)
+      if (this.postureState) {
+        const p = this.postureState;
+        if (p.mode === 'lie') {
+          const headX = this.pos.x - Math.sin(p.seatYaw) * 1.38;
+          const headZ = this.pos.z - Math.cos(p.seatYaw) * 1.38;
+          const eyeY = this.pos.y + 0.32;
+          camera.position.set(headX, eyeY, headZ);
+          camera.lookAt(
+            headX + fwdX * cosP * 20,
+            eyeY + Math.sin(this.pitch) * 20,
+            headZ + fwdZ * cosP * 20
+          );
+          return;
+        }
+        const eyeY = this.pos.y + 0.86;
+        camera.position.set(this.pos.x, eyeY, this.pos.z);
+        camera.lookAt(
+          this.pos.x + fwdX * cosP * 20,
+          eyeY + Math.sin(this.pitch) * 20,
+          this.pos.z + fwdZ * cosP * 20
+        );
+        return;
+      }
       const bobOffset = this.isMoving ? Math.sin(this.bobPhase) * 0.032 : 0;
       const eyeY = this.pos.y + this.eyeHeight + bobOffset;
       camera.position.set(this.pos.x, eyeY, this.pos.z);

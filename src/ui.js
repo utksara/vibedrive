@@ -83,14 +83,21 @@ export class VibeUI {
       walkAstro: document.getElementById('walk-astro'),
       walkCompass: document.getElementById('walk-compass'),
       btnWalkLift: document.getElementById('btn-walk-lift'),
-      btnWalkPray: document.getElementById('btn-walk-pray'),
+      btnWalkInteract: document.getElementById('btn-walk-interact'),
       btnWalkPov: document.getElementById('btn-walk-pov'),
       btnWalkEnterCar: document.getElementById('btn-walk-enter-car'),
       btnWalkMenu: document.getElementById('btn-walk-menu'),
       walkPromptPill: document.getElementById('walk-prompt-pill'),
       walkPromptMain: document.getElementById('walk-prompt-main'),
+      walkReticle: document.getElementById('walk-reticle'),
+      flatLightsBar: document.getElementById('flat-lights-bar'),
       liftCutscene: document.getElementById('lift-cutscene'),
       liftCutsceneLabel: document.getElementById('lift-cutscene-label'),
+
+      busHud: document.getElementById('bus-hud'),
+      busHudBadge: document.getElementById('bus-hud-badge'),
+      busHudArea: document.getElementById('bus-hud-area'),
+      btnBusMenu: document.getElementById('btn-bus-menu'),
 
       toast: document.getElementById('toast')
     };
@@ -194,10 +201,14 @@ export class VibeUI {
     this.el.btnArrivalMenu.addEventListener('click', () => this.cb.onOpenMenu());
     this.el.btnNewDrive.addEventListener('click', () => this.cb.onOpenMenu());
     this.el.btnWalkLift?.addEventListener('click', () => this.cb.onUseLift?.());
-    this.el.btnWalkPray?.addEventListener('click', () => this.cb.onPrayAtTemple?.());
+    this.el.btnWalkInteract?.addEventListener('click', () => this.cb.onInteractObject?.());
+    this.el.flatLightsBar?.querySelectorAll('.light-pill').forEach((btn) => {
+      btn.addEventListener('click', () => this.cb.onToggleFlatLight?.(btn.dataset.light));
+    });
     this.el.btnWalkPov.addEventListener('click', () => this.cb.onToggleWalkPov());
     this.el.btnWalkEnterCar.addEventListener('click', () => this.cb.onTryEnterCar());
     this.el.btnWalkMenu.addEventListener('click', () => this.cb.onOpenMenu());
+    this.el.btnBusMenu?.addEventListener('click', () => this.cb.onOpenMenu());
   }
 
   selectTiming(id) {
@@ -246,12 +257,22 @@ export class VibeUI {
     this.el.arrivalOverlay.classList.toggle('hidden', mode !== 'arrived_destination');
     this.el.homeOverlay.classList.toggle('hidden', mode !== 'arrived_home');
     this.el.walkHud.classList.toggle('hidden', mode !== 'walking');
+    if (this.el.busHud) this.el.busHud.classList.toggle('hidden', mode !== 'riding_bus');
 
     const showHud = mode === 'driving';
     this.el.hud.classList.toggle('hidden', !showHud || this.hudHidden);
     this.el.hudHiddenHint.classList.toggle('hidden', !showHud || !this.hudHidden);
     // Keep the static Pune minimap visible in bottom-left corner at ALL times during gameplay!
     this.el.minimapDock.classList.toggle('hidden', mode === 'menu');
+  }
+
+  updateBusRidingHud({ bus, neighborhoodName = '' }) {
+    if (!bus || !this.el.busHudBadge) return;
+    const label = bus.type === 'express' ? 'MSRTC EXPRESS' : 'PMPML CITY BUS';
+    this.el.busHudBadge.textContent = `${label} · ${bus.routeNumber}`;
+    if (this.el.busHudArea) {
+      this.el.busHudArea.textContent = neighborhoodName || 'Pune';
+    }
   }
 
   updateWalkPovLabel(label) {
@@ -261,22 +282,51 @@ export class VibeUI {
 
   updateWalkingHud({
     locationName,
+    neighborhoodName = '',
     distToCarMeters,
     isNearCar,
     compass,
-    nearTemple = false,
+    nearInteractable = null,
+    isMouseSelected = false,
+    hoveredInteractable = null,
+    boardableBus = null,
+    pointerLocked = false,
+    activePosture = null,
     isPraying = false,
     nearLift = null,
-    isRidingLift = false
+    isRidingLift = false,
+    inFlat601 = false,
+    flatLights = null
   }) {
-    this.el.walkLocationTitle.textContent = locationName.includes('·') ? locationName : `Exploring ${locationName}`;
+    const baseTitle = locationName.includes('·') ? locationName : `Exploring ${locationName}`;
+    this.el.walkLocationTitle.textContent =
+      neighborhoodName && !baseTitle.includes(neighborhoodName)
+        ? `${baseTitle} · ${neighborhoodName}`
+        : baseTitle;
     this.el.walkCarDist.textContent = `${Math.round(distToCarMeters)} m from car`;
     this.el.walkCompass.textContent = `Facing ${compass}`;
     const hasLift = Boolean(nearLift) || isRidingLift;
-    this.el.walkPromptPill.classList.toggle('near', isNearCar && !nearTemple && !hasLift);
-    this.el.walkPromptPill.classList.toggle('temple', nearTemple || isPraying);
-    this.el.walkPromptPill.classList.toggle('lift', hasLift && !nearTemple && !isPraying);
+    const hasInteract = Boolean(nearInteractable) || Boolean(activePosture) || isPraying;
+    const hasBus = Boolean(boardableBus);
+    this.el.walkPromptPill.classList.toggle('near', (isNearCar || hasBus) && !hasInteract && !hasLift);
+    this.el.walkPromptPill.classList.toggle('temple', hasInteract && !isRidingLift);
+    this.el.walkPromptPill.classList.toggle('lift', hasLift && !hasInteract);
     this.el.btnWalkEnterCar.classList.toggle('active', isNearCar);
+
+    if (this.el.walkReticle) {
+      this.el.walkReticle.classList.toggle('hidden', !pointerLocked);
+      this.el.walkReticle.classList.toggle('active', Boolean(hoveredInteractable || isMouseSelected));
+    }
+
+    if (this.el.flatLightsBar) {
+      this.el.flatLightsBar.classList.toggle('hidden', !inFlat601);
+      if (inFlat601 && flatLights) {
+        this.el.flatLightsBar.querySelectorAll('.light-pill').forEach((btn) => {
+          btn.classList.toggle('active', Boolean(flatLights[btn.dataset.light]));
+        });
+      }
+    }
+
     if (this.el.btnWalkLift) {
       this.el.btnWalkLift.classList.toggle('hidden', !hasLift);
       this.el.btnWalkLift.textContent = isRidingLift
@@ -285,28 +335,44 @@ export class VibeUI {
           ? 'Lift → 6th Floor (Enter)'
           : 'Lift → Ground (Enter)';
     }
-    if (this.el.btnWalkPray) {
-      this.el.btnWalkPray.classList.toggle('hidden', !nearTemple);
-      this.el.btnWalkPray.textContent = isPraying ? 'Praying…' : 'Pray at Temple (P)';
+    if (this.el.btnWalkInteract) {
+      this.el.btnWalkInteract.classList.toggle('hidden', !hasInteract || isRidingLift);
+      if (isPraying) {
+        this.el.btnWalkInteract.textContent = 'Praying…';
+      } else if (activePosture) {
+        this.el.btnWalkInteract.textContent = activePosture.mode === 'lie' ? 'Get Up (Q)' : 'Stand Up (Q)';
+      } else if (nearInteractable) {
+        const prefix = isMouseSelected ? '★ ' : '';
+        this.el.btnWalkInteract.textContent = `${prefix}${nearInteractable.buttonLabel || 'Interact (Q)'}`;
+      }
     }
 
     if (isRidingLift) {
       this.el.walkPromptMain.innerHTML = 'Riding Sahyadri Heights Wing A Lift…';
     } else if (isPraying) {
       this.el.walkPromptMain.innerHTML = 'Praying at श्री पार्वती मंदिर · Parvati Temple — शुभं भवतु';
+    } else if (activePosture) {
+      const action = activePosture.mode === 'lie' ? `Lying on ${activePosture.obj.label}` : `Sitting on ${activePosture.obj.label}`;
+      const exitVerb = activePosture.mode === 'lie' ? 'get up' : 'stand up';
+      this.el.walkPromptMain.innerHTML = `${action} · Press <kbd>Q</kbd> or move to ${exitVerb}`;
+    } else if (hasBus) {
+      const kindLbl = boardableBus.type === 'express' ? 'MSRTC Express' : 'PMPML Bus';
+      this.el.walkPromptMain.innerHTML =
+        `${kindLbl} #${boardableBus.routeNumber} stopped (5s) · Press <kbd>Enter</kbd> to board`;
     } else if (nearLift) {
       this.el.walkPromptMain.innerHTML =
         nearLift.floor === 'ground'
           ? 'Press <kbd>Enter</kbd> to take Lift to 6th Floor · Flat 601 (Our House)'
           : 'Press <kbd>Enter</kbd> to take Lift down to Ground Floor · Sahyadri Heights';
-    } else if (nearTemple) {
+    } else if (nearInteractable) {
+      const selTag = isMouseSelected ? '<strong>[Selected]</strong> ' : '';
       this.el.walkPromptMain.innerHTML = isNearCar
-        ? 'Press <kbd>P</kbd> to pray at Parvati Temple (श्री पार्वती मंदिर) · <kbd>Enter</kbd> to drive'
-        : 'Press <kbd>P</kbd> to pray at Parvati Temple (श्री पार्वती मंदिर)';
+        ? `${selTag}Press <kbd>Q</kbd> to ${nearInteractable.verb} · <kbd>Enter</kbd> to drive`
+        : `${selTag}Press <kbd>Q</kbd> to ${nearInteractable.verb}`;
     } else if (isNearCar) {
       this.el.walkPromptMain.innerHTML = 'Press <kbd>Enter</kbd> to get back in car';
     } else {
-      this.el.walkPromptMain.innerHTML = `Walk back to your car (${Math.round(distToCarMeters)} m) &amp; press <kbd>Enter</kbd>`;
+      this.el.walkPromptMain.innerHTML = `Walk back to your car (${Math.round(distToCarMeters)} m) or board a stopped Bus (<kbd>Enter</kbd>)`;
     }
   }
 
@@ -326,6 +392,7 @@ export class VibeUI {
     gpsTargetId,
     destinationName,
     currentRoadOrChowk,
+    neighborhoodName = '',
     nearbyParking,
     nearestSpotName,
     nearestSpotDistKm,
@@ -357,13 +424,18 @@ export class VibeUI {
         this.el.hudTaskBadge.textContent = 'STOPPED · PRESS ENTER';
         this.el.hudRouteTitle.textContent = `At ${nearestSpotName} · Enter to step out`;
       } else if (currentRoadOrChowk) {
-        this.el.hudTaskBadge.textContent = currentRoadOrChowk.kind === 'chowk' ? 'चौक · CHAURAHA' : 'FREE DRIVE';
+        this.el.hudTaskBadge.textContent =
+          currentRoadOrChowk.kind === 'chowk'
+            ? 'चौक · CHAURAHA'
+            : neighborhoodName
+              ? neighborhoodName.toUpperCase()
+              : 'FREE DRIVE';
         this.el.hudRouteTitle.textContent =
           currentRoadOrChowk.kind === 'chowk' && currentRoadOrChowk.marathiName
             ? `${currentRoadOrChowk.marathiName} · ${currentRoadOrChowk.name}`
             : currentRoadOrChowk.name;
       } else {
-        this.el.hudTaskBadge.textContent = 'FREE DRIVE';
+        this.el.hudTaskBadge.textContent = neighborhoodName ? neighborhoodName.toUpperCase() : 'FREE DRIVE';
         this.el.hudRouteTitle.textContent = nearestSpotName
           ? `Nearest · ${nearestSpotName}`
           : 'Pune Open World · Drive Anywhere';

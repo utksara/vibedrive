@@ -7,12 +7,14 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 
 import { DESTINATIONS, TIMINGS, computeTrafficProfile } from './config.js';
-import { computePuneAstronomy } from './astronomy.js';
+import { staticLoader } from './loaders/staticLoader.js';
+import { DynamicLoader } from './loaders/dynamicLoader.js';
 import { StaticSkySystem } from './sky.js';
 import { StaticPuneMap } from './map.js';
 import { PuneWorld } from './world.js';
 import { PlayerCar } from './car.js';
 import { TrafficSystem } from './traffic.js';
+import { MaharashtraBusSystem } from './buses.js';
 import { VibeRadio } from './audio.js';
 import { VibeUI } from './ui.js';
 import { StaticPuneMinimap } from './minimap.js';
@@ -21,13 +23,13 @@ import { FirstPersonWalker } from './walker.js';
 class VibeDriveGame {
   constructor() {
     this.canvas = document.getElementById('game-canvas');
-    this.mode = 'menu'; // 'menu' | 'driving' | 'arrived_destination' | 'arrived_home' | 'walking'
-    this.activeTask = 'free_drive'; // 'free_drive' | 'to_destination' | 'to_home'
-    this.walkOrigin = 'arrived_destination'; // 'arrived_destination' | 'arrived_home' | 'roadside'
+    this.mode = 'menu'; // 'menu' | 'driving' | 'arrived_destination' | 'arrived_home' | 'walking' | 'riding_bus'
+    this.activeTask = 'free_drive';
+    this.walkOrigin = 'arrived_destination';
     this.walkLocationName = 'Pune';
     this.timingId = 'dusk';
-    this.gpsTargetId = null; // Optional GPS pin clicked on minimap (null = Free Drive!)
-    this.destinationId = null; // Most recently arrived or GPS-targeted destination
+    this.gpsTargetId = null;
+    this.destinationId = null;
     this.visitedDestinations = new Set();
     this.lastDepartedSpotId = 'home';
     this.paintId = 'ivory';
@@ -35,6 +37,18 @@ class VibeDriveGame {
     this.initialRouteDist = 1500;
     this.activeRoute = { points: [], distanceMeters: 0, nodePath: [] };
     this.gpsRecomputeTimer = 0;
+
+    // Hybrid mouse object selection state (strictly nearby objects only!)
+    this.raycaster = new THREE.Raycaster();
+    this.selectedInteractableId = null;
+    this.hoveredInteractableId = null;
+    this.lastMouseNdc = new THREE.Vector2(0, 0);
+
+    // Maharashtra Bus riding state (zero arrival notifications — passenger watches interior LED & windows!)
+    this.ridingBus = null;
+    this.busLookYaw = 0;
+    this.busLookPitch = 0.06;
+    this.oldCityToastCooldown = 0;
 
     this.input = {
       forward: false,
@@ -56,9 +70,13 @@ class VibeDriveGame {
     this._bindKeyboard();
     this._bindMouseLook();
 
-    // Build ONE permanent static Pune open-world map containing Home + all 5 destinations!
-    this.map = new StaticPuneMap();
+    // STATIC LOADER: Load & cache precompiled static Pune + Old City + Lonavala map, buildings & bus graph ONCE!
+    this.staticLoader = staticLoader;
+    this.dynamicLoader = new DynamicLoader(this.renderer);
+    this.map = this.staticLoader.loadSingletonAsset('static_pune_map', () => new StaticPuneMap());
     this.world.buildStaticWorld(this.map, this.timingId);
+    this.buses = new MaharashtraBusSystem(this.scene);
+    this.buses.buildStaticSheltersAndFleet(this.map);
     this.minimap = new StaticPuneMinimap(
       this.ui.el.minimapCanvas,
       this.map,
@@ -105,6 +123,66 @@ class VibeDriveGame {
       },
       stepOutOfCar: () => this.stepOutOfCar(),
       tryEnterCar: () => this.tryEnterCar(),
+      interactWithObject: () => this.interactWithNearestObject(),
+      getNearestInteractable: () => this.getNearestInteractable(),
+      getActiveInteractable: () => this.getActiveInteractable(),
+      selectInteractableById: (id) => this.selectInteractableById(id),
+      clickSelectAtNdc: (ndcX, ndcY) => this.selectNearbyAtNdc(ndcX, ndcY),
+      clearSelection: () => { this.selectedInteractableId = null; },
+      getSelectionState: () => ({
+        selectedId: this.selectedInteractableId,
+        hoveredId: this.hoveredInteractableId,
+        activeId: this.getActiveInteractable()?.obj?.id || null,
+        isMouseSelected: Boolean(this.getActiveInteractable()?.isMouseSelected)
+      }),
+      getLoaderStats: () => ({
+        static: this.staticLoader.getStats(),
+        dynamic: this.dynamicLoader.getStats()
+      }),
+      getNeighborhoods: () => this.map.neighborhoods,
+      getNeighborhoodAt: (x, z) => this.map.getNeighborhoodAt(x, z),
+      getBusStats: () => this.buses.getStats(),
+      getBuses: () => this.buses.buses.map((b) => ({
+        id: b.id,
+        routeNumber: b.routeNumber,
+        type: b.type,
+        state: b.state,
+        stopTimer: b.stopTimer,
+        x: b.pos.x,
+        y: b.pos.y,
+        z: b.pos.z,
+        currentStop: b.currentStop?.stop?.name || null,
+        nextStop: b.loop.stopEvents[b.nextStopIdx]?.stop?.name || null
+      })),
+      forceBusStopAt: (routeNumber = '1') => {
+        const bus = this.buses.buses.find((b) => b.routeNumber === String(routeNumber)) || this.buses.buses[0];
+        if (!bus) return null;
+        const ev = bus.loop.stopEvents[0];
+        bus.dist = ev.s;
+        bus.speed = 0;
+        bus.state = 'stopped';
+        bus.stopTimer = 5.0;
+        bus.currentStop = ev;
+        bus.nextStopIdx = 0;
+        this.buses._refreshInteriorScreen(bus);
+        this.buses._syncBusTransform(bus, this.map, 1.0);
+        return {
+          id: bus.id,
+          routeNumber: bus.routeNumber,
+          stopName: ev.stop.name,
+          busPos: { x: bus.pos.x, y: bus.pos.y, z: bus.pos.z },
+          alightPos: this.buses.getAlightPosition(bus, this.map)
+        };
+      },
+      boardNearbyBus: () => this.tryBoardNearbyBus(),
+      alightBus: () => this.tryAlightBus(),
+      setBusLook: (yaw, pitch) => { this.busLookYaw = yaw; this.busLookPitch = pitch; },
+      toggleFlatLight: (id, state = null) => this.toggleFlatLight(id, state),
+      getFlatLightStates: () => this.world?.getFlatLightStates?.() || {},
+      getFlatDoorWindowStates: () => ({
+        mainDoorOpen: this.world?.flatMainDoor?.isOpen ?? null,
+        bedroomWindowOpen: this.world?.flatBedroomWindow?.isOpen ?? null
+      }),
       prayAtTemple: () => this.prayAtTemple(),
       getParvatiShrine: () => this.world.parvatiShrine,
       useSahyadriLift: () => this.useSahyadriLift(),
@@ -112,6 +190,8 @@ class VibeDriveGame {
       moveWalker: (x, z, yaw = null, y = null) => {
         this.walker.animState = 'none';
         this.walker.climbState = null;
+        this.walker.postureState = null;
+        this.walker.group.rotation.set(0, yaw !== null ? yaw : this.walker.yaw, 0);
         this.walker.vy = 0;
         this.walker.isGrounded = true;
         this.walker.standingSurface = null;
@@ -244,6 +324,9 @@ class VibeDriveGame {
         walkerGrounded: this.walker.isGrounded,
         walkerClimbing: Boolean(this.walker.climbState),
         walkerPraying: this.walker.isPraying(),
+        walkerPosture: this.walker.getPosture()?.obj?.id || null,
+        walkerPostureMode: this.walker.getPosture()?.mode || null,
+        walkerNearInteractable: this.getNearestInteractable()?.id || null,
         walkerNearTemple: this.isWalkerNearParvatiTemple(),
         walkerNearLift: this.getNearbySahyadriLift(),
         walkerRidingLift: this.walker.isRidingLift(),
@@ -284,7 +367,7 @@ class VibeDriveGame {
       62,
       window.innerWidth / window.innerHeight,
       0.12,
-      4800
+      7800
     );
 
     this.composer = new EffectComposer(this.renderer);
@@ -341,7 +424,8 @@ class VibeDriveGame {
       onStepOut: () => this.stepOutOfCar(),
       onTryEnterCar: () => this.tryEnterCar(),
       onUseLift: () => this.useSahyadriLift(),
-      onPrayAtTemple: () => this.prayAtTemple(),
+      onInteractObject: () => this.interactWithNearestObject(),
+      onToggleFlatLight: (lightId) => this.toggleFlatLight(lightId),
       onToggleWalkPov: () => {
         this.walker.toggleViewMode();
         const lbl = this.walker.getViewModeLabel();
@@ -427,8 +511,8 @@ class VibeDriveGame {
       this.input.right = k.has('KeyD') || k.has('ArrowRight');
       this.input.strafeLeft = k.has('KeyA');
       this.input.strafeRight = k.has('KeyD');
-      this.input.turnLeft = k.has('KeyQ') || k.has('ArrowLeft');
-      this.input.turnRight = k.has('KeyE') || k.has('ArrowRight');
+      this.input.turnLeft = k.has('ArrowLeft');
+      this.input.turnRight = k.has('ArrowRight');
       this.input.sprint = k.has('ShiftLeft') || k.has('ShiftRight');
       this.input.brake = k.has('Space');
       this.input.jump = k.has('Space');
@@ -472,11 +556,24 @@ class VibeDriveGame {
         }
         if (this.mode === 'walking') {
           e.preventDefault();
-          if (this.getNearbySahyadriLift()) {
+          const boardableBus = this.buses?.findBoardableBusNear(
+            this.walker.pos.x,
+            this.walker.pos.y,
+            this.walker.pos.z,
+            8.0
+          );
+          if (boardableBus) {
+            this.boardBus(boardableBus);
+          } else if (this.getNearbySahyadriLift()) {
             this.useSahyadriLift();
           } else {
             this.tryEnterCar();
           }
+          return;
+        }
+        if (this.mode === 'riding_bus') {
+          e.preventDefault();
+          this.tryAlightBus();
           return;
         }
       }
@@ -490,8 +587,8 @@ class VibeDriveGame {
         const lbl = this.walker.getViewModeLabel();
         this.ui.updateWalkPovLabel(lbl);
         this.ui.showToast(`Walk POV: ${lbl}`);
-      } else if (e.code === 'KeyP' && this.mode === 'walking') {
-        this.prayAtTemple();
+      } else if (e.code === 'KeyQ' && this.mode === 'walking') {
+        this.interactWithNearestObject();
       } else if (e.code === 'KeyG' && this.mode === 'driving') {
         this.show3DGpsLine = !this.show3DGpsLine;
         this.ui.updateGpsLineLabel(this.show3DGpsLine);
@@ -515,9 +612,12 @@ class VibeDriveGame {
       } else if (e.code === 'Equal') {
         const vol = this.radio.adjustVolume(0.1);
         this.ui.showToast(`Volume: ${Math.round(vol * 100)}%`);
-      } else if (e.code === 'Escape' && (this.mode === 'driving' || this.mode === 'walking')) {
+      } else if (e.code === 'Escape' && (this.mode === 'driving' || this.mode === 'walking' || this.mode === 'riding_bus')) {
         if (document.pointerLockElement === this.canvas) {
           document.exitPointerLock();
+        } else if (this.mode === 'walking' && this.selectedInteractableId) {
+          this.selectedInteractableId = null;
+          this.ui.showToast('Object selection cleared');
         } else {
           this.openMenu();
         }
@@ -536,40 +636,78 @@ class VibeDriveGame {
 
   _bindMouseLook() {
     let dragging = false;
+    let downX = 0;
+    let downY = 0;
     let lastX = 0;
     let lastY = 0;
+    let movedPx = 0;
+
+    this.canvas.addEventListener('contextmenu', (e) => {
+      if (this.mode === 'walking' && this.selectedInteractableId) {
+        e.preventDefault();
+        this.selectedInteractableId = null;
+        this.ui.showToast('Object selection cleared');
+      }
+    });
 
     this.canvas.addEventListener('mousedown', (e) => {
-      if (this.mode === 'driving') {
+      if (e.button !== 0) return;
+      downX = e.clientX;
+      downY = e.clientY;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      movedPx = 0;
+
+      if (this.mode === 'driving' || this.mode === 'riding_bus') {
         dragging = true;
-        lastX = e.clientX;
-        lastY = e.clientY;
       } else if (this.mode === 'walking') {
-        dragging = true;
-        lastX = e.clientX;
-        lastY = e.clientY;
-        // Request smooth first-person Pointer Lock if not locked yet (drag still works if declined!)
-        if (document.pointerLockElement !== this.canvas && this.canvas.requestPointerLock) {
-          try {
-            this.canvas.requestPointerLock();
-          } catch {
-            // Fall back smoothly to mouse-drag look
+        // Hybrid mouse select: if cursor is directly over a nearby interactable, select it cleanly on click without locking pointer!
+        if (document.pointerLockElement !== this.canvas) {
+          const rect = this.canvas.getBoundingClientRect();
+          const ndcX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+          const ndcY = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+          const hit = this._pickNearbyAtNdc(ndcX, ndcY);
+          if (hit) {
+            this.selectedInteractableId = hit.id;
+            this.ui.showToast(`Selected: ${hit.label} — Press Q`);
+            return;
           }
         }
+        dragging = true;
       }
     });
 
     window.addEventListener('mousemove', (e) => {
+      const rect = this.canvas.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        this.lastMouseNdc.set(
+          ((e.clientX - rect.left) / rect.width) * 2 - 1,
+          -((e.clientY - rect.top) / rect.height) * 2 + 1
+        );
+      }
+
       if (this.mode === 'walking') {
         if (document.pointerLockElement === this.canvas) {
           this.walker.applyLookDelta(e.movementX || 0, e.movementY || 0, 0.0024);
         } else if (dragging) {
           const dx = e.clientX - lastX;
           const dy = e.clientY - lastY;
+          movedPx += Math.hypot(dx, dy);
           lastX = e.clientX;
           lastY = e.clientY;
           this.walker.applyLookDelta(dx, dy, 0.0042);
         }
+        return;
+      }
+
+      if (this.mode === 'riding_bus') {
+        if (!dragging) return;
+        const dx = e.clientX - lastX;
+        const dy = e.clientY - lastY;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        this.busLookYaw = Math.max(-2.1, Math.min(2.1, this.busLookYaw - dx * 0.0042));
+        this.busLookPitch = Math.max(-0.42, Math.min(0.45, this.busLookPitch - dy * 0.0038));
         return;
       }
 
@@ -582,8 +720,22 @@ class VibeDriveGame {
       this.player.lookPitchOffset = Math.max(-0.22, Math.min(1.25, this.player.lookPitchOffset - dy * 0.004));
     });
 
-    window.addEventListener('mouseup', () => {
+    window.addEventListener('mouseup', (e) => {
+      const wasClick = dragging && movedPx < 6 && Math.hypot(e.clientX - downX, e.clientY - downY) < 6;
       dragging = false;
+      if (this.mode === 'walking' && wasClick) {
+        // Click while pointer-locked selects center-reticle nearby object; click empty space clears selection!
+        const ndcX = document.pointerLockElement === this.canvas ? 0 : this.lastMouseNdc.x;
+        const ndcY = document.pointerLockElement === this.canvas ? 0 : this.lastMouseNdc.y;
+        const hit = this._pickNearbyAtNdc(ndcX, ndcY);
+        if (hit) {
+          this.selectedInteractableId = hit.id;
+          this.ui.showToast(`Selected: ${hit.label} — Press Q`);
+        } else if (this.selectedInteractableId) {
+          this.selectedInteractableId = null;
+          this.ui.showToast('Object selection cleared');
+        }
+      }
     });
 
     this._isDraggingLook = () => dragging;
@@ -650,43 +802,25 @@ class VibeDriveGame {
 
   applyTiming(timingId) {
     this.timingId = timingId;
-    const cfg = TIMINGS[timingId];
-    this.astro = computePuneAstronomy(timingId, new Date());
-
-    this.sky.applyTiming(timingId, this.astro);
-
-    this.scene.fog.color.set(cfg.fog.color);
-    this.scene.fog.density = cfg.fog.density;
-
-    let lightDir = this.astro.sun.dir.clone();
-    if (lightDir.y < 0.08) {
-      lightDir =
-        this.astro.moon.isUp && this.astro.moon.altDeg > 10
-          ? this.astro.moon.dir.clone()
-          : new THREE.Vector3(lightDir.x, 0.28, lightDir.z).normalize();
-    }
-    this.sunLight.position.copy(lightDir).multiplyScalar(320);
-    this.sunLight.color.set(cfg.lights.sunColor);
-    this.sunLight.intensity = cfg.lights.sunIntensity;
-
-    this.hemiLight.color.set(cfg.lights.hemiSky);
-    this.hemiLight.groundColor.set(cfg.lights.hemiGround);
-    this.hemiLight.intensity = cfg.lights.hemiIntensity;
-
-    this.ambientLight.color.set(cfg.lights.ambientColor);
-    this.ambientLight.intensity = cfg.lights.ambientIntensity;
-
-    this.renderer.toneMappingExposure = cfg.lights.exposure;
-    this.bloomPass.strength = cfg.lights.bloomStrength;
-    this.bloomPass.threshold = cfg.lights.bloomThreshold;
-    this.bloomPass.radius = cfg.lights.bloomRadius;
-
-    this.world.applyTiming(timingId);
-    this.player.applyTiming(timingId);
-    this.traffic.applyTiming(timingId);
+    // DYNAMIC LOADER: Re-compiles Pune real-date astronomy, sky, PMREM reflections for official glass, lighting & bloom!
+    const { astro } = this.dynamicLoader.compileTimingEnvironment({
+      timingId,
+      date: new Date(),
+      scene: this.scene,
+      sky: this.sky,
+      sunLight: this.sunLight,
+      hemiLight: this.hemiLight,
+      ambientLight: this.ambientLight,
+      bloomPass: this.bloomPass,
+      world: this.world,
+      player: this.player,
+      traffic: this.traffic,
+      buses: this.buses
+    });
+    this.astro = astro;
 
     this.ui.updateAstronomyReadout(this.astro);
-    this.radio.setTiming(timingId, this.mode === 'driving' || this.mode === 'arrived_destination');
+    this.radio.setTiming(timingId, this.mode === 'driving' || this.mode === 'arrived_destination' || this.mode === 'riding_bus');
   }
 
   startDrive() {
@@ -885,6 +1019,164 @@ class VibeDriveGame {
     return d <= shrine.radius;
   }
 
+  _isInteractableNearby(it) {
+    if (!it || this.mode !== 'walking') return false;
+    if (Math.abs(this.walker.pos.y - it.y) > 2.6) return false;
+    return Math.hypot(this.walker.pos.x - it.x, this.walker.pos.z - it.z) <= it.radius + 1.15;
+  }
+
+  _pickNearbyAtNdc(ndcX, ndcY) {
+    if (this.mode !== 'walking' || !this.world?.pickNearbyInteractable) return null;
+    this.raycaster.setFromCamera(new THREE.Vector2(ndcX, ndcY), this.camera);
+    return this.world.pickNearbyInteractable(this.raycaster, this.walker.pos);
+  }
+
+  selectNearbyAtNdc(ndcX, ndcY) {
+    const hit = this._pickNearbyAtNdc(ndcX, ndcY);
+    this.selectedInteractableId = hit ? hit.id : null;
+    return hit ? hit.id : null;
+  }
+
+  selectInteractableById(id) {
+    if (!id) {
+      this.selectedInteractableId = null;
+      return false;
+    }
+    const it = (this.world?.interactables || []).find((o) => o.id === id);
+    if (!it || !this._isInteractableNearby(it)) return false;
+    this.selectedInteractableId = it.id;
+    return true;
+  }
+
+  getNearestInteractable() {
+    if (this.mode !== 'walking') return null;
+    const list = this.world?.interactables;
+    if (!list?.length) return null;
+    const wx = this.walker.pos.x;
+    const wy = this.walker.pos.y;
+    const wz = this.walker.pos.z;
+    let best = null;
+    let bestD = Infinity;
+    for (let i = 0; i < list.length; i++) {
+      const it = list[i];
+      if (Math.abs(wy - it.y) > 2.6) continue;
+      const d = Math.hypot(wx - it.x, wz - it.z);
+      if (d <= it.radius && d < bestD) {
+        bestD = d;
+        best = it;
+      }
+    }
+    return best;
+  }
+
+  // Hybrid Q resolution: if an object is explicitly mouse-selected (and still nearby), ONLY that object activates!
+  // Otherwise, fall back seamlessly to the closest nearby interactable object.
+  getActiveInteractable() {
+    if (this.mode !== 'walking') return null;
+    if (this.selectedInteractableId) {
+      const sel = (this.world?.interactables || []).find((o) => o.id === this.selectedInteractableId);
+      if (sel && this._isInteractableNearby(sel)) {
+        return { obj: sel, isMouseSelected: true };
+      }
+      this.selectedInteractableId = null;
+    }
+    const nearest = this.getNearestInteractable();
+    return nearest ? { obj: nearest, isMouseSelected: false } : null;
+  }
+
+  interactWithNearestObject() {
+    if (this.mode !== 'walking' || this.walker.isAnimating() || this.liftCutsceneActive) return false;
+    if (this.walker.isInPosture()) {
+      const prev = this.walker.getPosture();
+      this.walker.exitPosture();
+      this.ui.showToast(prev?.mode === 'lie' ? 'Got up from Bed' : `Stood up from ${prev?.obj?.label || 'seat'}`);
+      return true;
+    }
+    const active = this.getActiveInteractable();
+    const obj = active?.obj || null;
+    if (!obj) {
+      this.ui.showToast('Move closer or click a nearby door, window, switch, furniture, or temple to interact (Q)');
+      return false;
+    }
+    if (obj.kind === 'pray') {
+      return this.prayAtTemple();
+    }
+    if (obj.kind === 'toggle_light') {
+      return Boolean(this.toggleFlatLight(obj.lightId));
+    }
+    if (obj.kind === 'toggle_door') {
+      const res = this.world?.toggleFlatMainDoor?.();
+      if (res) {
+        this.radio.playDoorSound(res.isOpen);
+        this.ui.showToast(`Flat 601 House Door: ${res.isOpen ? 'OPEN' : 'CLOSED'}`);
+      }
+      return Boolean(res);
+    }
+    if (obj.kind === 'toggle_window') {
+      const res = this.world?.toggleFlatBedroomWindow?.();
+      if (res) {
+        this.radio.playWindowSlideSound(res.isOpen);
+        this.ui.showToast(`Bedroom Sliding Window: ${res.isOpen ? 'OPEN' : 'CLOSED'}`);
+      }
+      return Boolean(res);
+    }
+    const ok = this.walker.startPosture(obj);
+    if (ok) {
+      this.ui.showToast(
+        obj.mode === 'lie'
+          ? `Lying down on ${obj.label} · Press Q or WASD to get up`
+          : `Sitting on ${obj.label} · Press Q or WASD to stand up`
+      );
+    }
+    return ok;
+  }
+
+  // Board a Maharashtra PMPML City Bus or MSRTC Express Bus strictly within its 5-second stop window!
+  boardBus(bus) {
+    if (!bus || bus.state !== 'stopped' || this.mode !== 'walking') return false;
+    if (document.pointerLockElement === this.canvas) document.exitPointerLock();
+    this.selectedInteractableId = null;
+    this.world?.setInteractHighlight?.(null, false);
+    this.walker.setVisible(false);
+    this.ridingBus = bus;
+    this.busLookYaw = 0;
+    this.busLookPitch = 0.06;
+    this.mode = 'riding_bus';
+    this.ui.showScreen('riding_bus');
+    this.buses.updateRidingCamera(bus, this.camera, this.busLookYaw, this.busLookPitch);
+    return true;
+  }
+
+  tryBoardNearbyBus() {
+    if (this.mode !== 'walking') return false;
+    const bus = this.buses?.findBoardableBusNear(this.walker.pos.x, this.walker.pos.y, this.walker.pos.z, 8.0);
+    return bus ? this.boardBus(bus) : false;
+  }
+
+  // Alight from the bus strictly during its 5-second stop window (NO arrival announcements/popups!)
+  tryAlightBus() {
+    if (this.mode !== 'riding_bus' || !this.ridingBus) return false;
+    if (!this.buses.canAlightBus(this.ridingBus)) return false;
+    const alight = this.buses.getAlightPosition(this.ridingBus, this.map);
+    const stopName = this.ridingBus.currentStop?.stop?.name || 'Pune Bus Stop';
+    this.ridingBus = null;
+    this.mode = 'walking';
+    this.walkLocationName = stopName;
+    this.walker.setVisible(true);
+    this.walker.teleportToLiftFloor(alight.x, alight.y, alight.z, alight.yaw);
+    this.walker.updateCamera(this.camera, 0.016);
+    this.ui.showScreen('walking');
+    return true;
+  }
+
+  toggleFlatLight(lightId, forceState = null) {
+    const res = this.world?.toggleFlatLight?.(lightId, forceState);
+    if (!res) return null;
+    this.radio.playLightSwitchClick(res.isOn);
+    this.ui.showToast(`${res.label}: ${res.isOn ? 'ON' : 'OFF'}`);
+    return res;
+  }
+
   prayAtTemple() {
     if (this.mode !== 'walking' || this.walker.isAnimating()) return false;
     const shrine = this.world?.parvatiShrine;
@@ -978,6 +1270,9 @@ class VibeDriveGame {
 
   openMenu() {
     this.walker.setVisible(false);
+    this.ridingBus = null;
+    this.selectedInteractableId = null;
+    this.world?.setInteractHighlight?.(null, false);
     this.player.isReversing = false;
     this.player.setInteriorView(false);
     if (document.pointerLockElement === this.canvas) {
@@ -988,10 +1283,10 @@ class VibeDriveGame {
   }
 
   _updateMenuPreviewCamera() {
-    // Sweeping panoramic preview along Western Pune Boulevard (Hills on West, 10–24 floor towers on East!)
-    const sway = Math.sin(this.elapsed * 0.14) * 14;
-    this.camera.position.set(-422 + sway, 14, 150);
-    this.camera.lookAt(-395, 16, -240);
+    // Sweeping panoramic preview along expanded Western Pune Boulevard overlooking hills, Old City & reflective skyline!
+    const sway = Math.sin(this.elapsed * 0.14) * 16;
+    this.camera.position.set(-1182 + sway, 18, 220);
+    this.camera.lookAt(-680, 18, -240);
   }
 
   _updateArrivalShowcaseCamera(dt) {
@@ -1089,7 +1384,13 @@ class VibeDriveGame {
       }
 
       this.player.update(dt, this.map, this.input, true);
+      if (this.oldCityToastCooldown > 0) this.oldCityToastCooldown = Math.max(0, this.oldCityToastCooldown - dt);
+      if (this.player.oldCityBlockedNotice && this.oldCityToastCooldown <= 0) {
+        this.oldCityToastCooldown = 2.8;
+        this.ui.showToast('Old City · No private cars allowed (City Buses & Walkers only; Parvati Hill road is open)');
+      }
       this.traffic.update(dt, this.map, this.player);
+      this.buses.update(dt, this.map, this.player, null);
       this.player.updateCamera(this.camera, dt);
       this._checkArrival();
 
@@ -1106,8 +1407,8 @@ class VibeDriveGame {
           ? DESTINATIONS[this.destinationId]
           : null;
       const nearestDest = this._findNearestLandmark(Infinity, false);
-      const nearestAny = this._findNearestLandmark(75, true);
       const currentRoadOrChowk = this.map.getRoadOrChowkAt(this.player.pos.x, this.player.pos.z);
+      const currentNh = this.map.getNeighborhoodAt(this.player.pos.x, this.player.pos.z);
 
       // Detect nearby destination (or Home) Parking Lot to prompt driver smoothly into the P lot!
       let nearbyParking = null;
@@ -1149,6 +1450,7 @@ class VibeDriveGame {
         gpsTargetId: this.gpsTargetId,
         destinationName: activeDest ? activeDest.name : null,
         currentRoadOrChowk,
+        neighborhoodName: currentNh?.name || '',
         nearbyParking,
         nearestSpotName: canStepOutHere
           ? insideLotLabel
@@ -1175,33 +1477,69 @@ class VibeDriveGame {
     } else if (this.mode === 'walking') {
       this.walker.update(dt, this.map, this.player, this.input);
       this.traffic.update(dt, this.map, this.player);
+      this.buses.update(dt, this.map, this.player, null);
       this.walker.updateCamera(this.camera, dt);
 
+      // Update hover raycast & 3D selection highlight strictly for nearby interactables!
+      const ptrLocked = document.pointerLockElement === this.canvas;
+      const hoverHit = this._pickNearbyAtNdc(ptrLocked ? 0 : this.lastMouseNdc.x, ptrLocked ? 0 : this.lastMouseNdc.y);
+      this.hoveredInteractableId = hoverHit?.id || null;
+      const activeInteract = this.getActiveInteractable();
+      if (activeInteract?.isMouseSelected) {
+        this.world.setInteractHighlight(activeInteract.obj, true);
+      } else if (hoverHit) {
+        this.world.setInteractHighlight(hoverHit, false);
+      } else {
+        this.world.setInteractHighlight(null, false);
+      }
+
+      const boardableBus = this.buses.findBoardableBusNear(this.walker.pos.x, this.walker.pos.y, this.walker.pos.z, 8.0);
+      const currentNh = this.map.getNeighborhoodAt(this.walker.pos.x, this.walker.pos.z);
       const liveZone = this.world?.getSahyadriZoneName?.(
         this.walker.pos.x,
         this.walker.pos.y,
         this.walker.pos.z
       );
+      const inFlat601 = Boolean(liveZone && liveZone.startsWith('Flat 601'));
       this.ui.updateWalkingHud({
         locationName: liveZone || this.walkLocationName,
+        neighborhoodName: inFlat601 ? '' : currentNh?.name || '',
         distToCarMeters: this.walker.distanceToCar(this.player),
         isNearCar: this.walker.isNearCar(this.player),
         compass: this.walker.getCompassLabel(),
-        nearTemple: this.isWalkerNearParvatiTemple(),
+        nearInteractable: activeInteract?.obj || null,
+        isMouseSelected: Boolean(activeInteract?.isMouseSelected),
+        hoveredInteractable: hoverHit,
+        boardableBus,
+        pointerLocked: ptrLocked,
+        activePosture: this.walker.getPosture(),
         isPraying: this.walker.isPraying(),
         nearLift: this.getNearbySahyadriLift(),
-        isRidingLift: Boolean(this.liftCutsceneActive || this.walker.isRidingLift())
+        isRidingLift: Boolean(this.liftCutsceneActive || this.walker.isRidingLift()),
+        inFlat601,
+        flatLights: inFlat601 ? this.world.getFlatLightStates() : null
       });
 
       const wfNode = this.map.nodes.waterfall;
       const distWf = Math.hypot(this.walker.pos.x - wfNode.x, this.walker.pos.z - wfNode.z);
       const wfProx = Math.max(0, 1 - distWf / 260);
       this.radio.updateAmbient(0, wfProx, false);
+    } else if (this.mode === 'riding_bus' && this.ridingBus) {
+      this.traffic.update(dt, this.map, this.player);
+      this.buses.update(dt, this.map, this.player, this.ridingBus);
+      this.buses.updateRidingCamera(this.ridingBus, this.camera, this.busLookYaw, this.busLookPitch);
+      const nh = this.map.getNeighborhoodAt(this.ridingBus.pos.x, this.ridingBus.pos.z);
+      this.ui.updateBusRidingHud({ bus: this.ridingBus, neighborhoodName: nh?.name || 'Pune' });
+      const wfNode = this.map.nodes.waterfall;
+      const distWf = Math.hypot(this.ridingBus.pos.x - wfNode.x, this.ridingBus.pos.z - wfNode.z);
+      this.radio.updateAmbient(this.ridingBus.speed * 0.7, Math.max(0, 1 - distWf / 260), true);
     } else if (this.mode === 'menu') {
       this.traffic.update(dt, this.map, this.player);
+      this.buses.update(dt, this.map, this.player, null);
       this._updateMenuPreviewCamera();
       this.radio.updateAmbient(0, 0, false);
     } else {
+      this.buses.update(dt, this.map, this.player, null);
       this._updateArrivalShowcaseCamera(dt);
       const wfProx = this.mode === 'arrived_destination' && this.destinationId === 'waterfall' ? 0.9 : 0;
       this.radio.updateAmbient(0, wfProx, false);
@@ -1212,23 +1550,26 @@ class VibeDriveGame {
       this.minimap.render({
         player: this.player,
         walker: this.walker,
+        ridingBus: this.mode === 'riding_bus' ? this.ridingBus : null,
         isWalking: this.mode === 'walking',
         routePoints: this.activeRoute.points,
         activeTargetId,
         trafficVehicles: this.traffic.vehicles,
+        buses: this.buses?.buses || null,
         elapsed: this.elapsed,
         accentColor: TIMINGS[this.timingId].accentColor
       });
     }
 
     this.sky.syncToCamera(this.camera.position);
-    // Show sky beacon pillar for active GPS pin, or gentle ground rings at all 5 destinations in Free Drive!
     const lightFocus =
       this.mode === 'menu'
         ? this.camera.position
-        : this.mode === 'walking'
-          ? this.walker.pos
-          : this.player.pos;
+        : this.mode === 'riding_bus' && this.ridingBus
+          ? this.ridingBus.pos
+          : this.mode === 'walking'
+            ? this.walker.pos
+            : this.player.pos;
     this.world.update(dt, this.elapsed, this.mode === 'driving' ? activeTargetId : null, this.mode === 'driving', lightFocus);
     this.ui.updateVisualizer(this.radio.getVisualizerLevels(8));
 

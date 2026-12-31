@@ -440,6 +440,135 @@ function createGlowDiscTexture() {
   return tex;
 }
 
+// Rich procedural grass & natural earth turf texture tiled seamlessly across Pune & Sahyadri terrain
+function createTerrainGrassTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+  const rand = mulberry32(77312);
+
+  // Neutral-bright warm grass base so vertexColors multiply cleanly without darkening terrain
+  ctx.fillStyle = '#c8d0bc';
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Soft natural soil/moss mottled patches (tiled cleanly with wrap-around drawing!)
+  for (let i = 0; i < 160; i++) {
+    const x = rand() * 512;
+    const y = rand() * 512;
+    const r = 14 + rand() * 34;
+    const shade = rand() < 0.5 ? 'rgba(165, 185, 145, 0.22)' : 'rgba(142, 148, 122, 0.18)';
+    ctx.fillStyle = shade;
+    for (const ox of [-512, 0, 512]) {
+      for (const oy of [-512, 0, 512]) {
+        if (x + ox + r < 0 || x + ox - r > 512 || y + oy + r < 0 || y + oy - r > 512) continue;
+        ctx.beginPath();
+        ctx.arc(x + ox, y + oy, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  // Thousands of fine multi-tone grass blades & tufts!
+  for (let i = 0; i < 6500; i++) {
+    const x = rand() * 512;
+    const y = rand() * 512;
+    const len = 4 + rand() * 9;
+    const ang = -Math.PI * 0.5 + (rand() - 0.5) * 0.9;
+    const tone = rand();
+    if (tone < 0.35) ctx.strokeStyle = 'rgba(135, 166, 112, 0.45)';
+    else if (tone < 0.72) ctx.strokeStyle = 'rgba(196, 214, 164, 0.48)';
+    else ctx.strokeStyle = 'rgba(158, 148, 118, 0.32)';
+    ctx.lineWidth = 1.0 + rand() * 0.9;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len);
+    ctx.stroke();
+  }
+
+  // Tiny wild meadow & dry grass micro-specks
+  for (let i = 0; i < 900; i++) {
+    const x = rand() * 512;
+    const y = rand() * 512;
+    ctx.fillStyle = rand() < 0.5 ? 'rgba(225, 232, 202, 0.38)' : 'rgba(116, 134, 98, 0.35)';
+    ctx.fillRect(x, y, 2, 2);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// Typical Indian Footpath / Sidewalk Interlocking Grey & Terracotta Paver Block Texture
+function createIndianSidewalkTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+  const rand = mulberry32(411022);
+
+  // Sandy cement mortar joints
+  ctx.fillStyle = '#85817a';
+  ctx.fillRect(0, 0, 256, 512);
+
+  const cols = 4;
+  const rows = 12;
+  const cw = 256 / cols;
+  const rh = 512 / rows;
+
+  for (let r = 0; r < rows; r++) {
+    const offset = (r % 2) * (cw * 0.5);
+    for (let c = -1; c <= cols; c++) {
+      const px = c * cw + offset;
+      const py = r * rh;
+      // Authentic Pune municipal alternating cement-grey & muted terracotta-red paver blocks!
+      const isTerracotta = (r + c) % 3 === 0;
+      const v = Math.floor((rand() - 0.5) * 14);
+      if (isTerracotta) {
+        ctx.fillStyle = `rgb(${154 + v}, ${112 + v}, ${96 + v})`;
+      } else {
+        ctx.fillStyle = `rgb(${158 + v}, ${156 + v}, ${150 + v})`;
+      }
+      // Subtle zig-zag notched interlocking paver block silhouette
+      ctx.beginPath();
+      ctx.moveTo(px + 2, py + 2);
+      ctx.lineTo(px + cw - 2, py + 2);
+      ctx.lineTo(px + cw - 4, py + rh * 0.5);
+      ctx.lineTo(px + cw - 2, py + rh - 2);
+      ctx.lineTo(px + 2, py + rh - 2);
+      ctx.lineTo(px + 4, py + rh * 0.5);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  // Tactile yellow pedestrian strip near the curb edge (common on modern Pune Smart City sidewalks!)
+  ctx.fillStyle = 'rgba(208, 174, 86, 0.52)';
+  ctx.fillRect(14, 0, 12, 512);
+  for (let y = 8; y < 512; y += 20) {
+    ctx.fillStyle = 'rgba(130, 108, 48, 0.32)';
+    ctx.fillRect(16, y, 8, 6);
+  }
+
+  // Subtle pedestrian dust & grime speckling
+  for (let i = 0; i < 2200; i++) {
+    const x = rand() * 256;
+    const y = rand() * 512;
+    ctx.fillStyle = rand() < 0.5 ? 'rgba(60,55,48,0.09)' : 'rgba(220,214,200,0.08)';
+    ctx.fillRect(x, y, 2, 2);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 function createIndianKerbTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
@@ -717,7 +846,16 @@ export class PuneWorld {
     this.sahyadriLift = null;
     this.sahyadriLiftDoors = { ground: null, sixth: null };
     this.sahyadriFlatLights = [];
+    this.sahyadriLightById = {};
     this.sahyadriCeilingFans = [];
+    this.flatMainDoor = null;
+    this.flatBedroomWindow = null;
+    this.interactables = [];
+    this.interactablePickMeshes = [];
+    this.interactHighlightGroup = null;
+    this.interactHighlightBox = null;
+    this.interactHighlightMat = null;
+    this.lastLandmarkLightsOn = false;
     this.targetRings = {}; // landmarkId -> { ring, pillar }
     this.gpsLineMesh = null;
     this.distantRidgeMat = null;
@@ -729,6 +867,12 @@ export class PuneWorld {
     this.map = map;
     map.buildingColliders = [];
     map.climbableSurfaces = [];
+    this.interactables = [];
+    this.sahyadriFlatLights = [];
+    this.sahyadriLightById = {};
+    this.sahyadriCeilingFans = [];
+    this.flatMainDoor = null;
+    this.flatBedroomWindow = null;
     const rand = mulberry32(20261227);
 
     this._buildTerrainMesh(map);
@@ -741,15 +885,16 @@ export class PuneWorld {
     this._bakeTerrainLightScatter(map);
     this.treeSystem.buildIntoWorld(map, this.root, rand);
     this._buildAllSixPermanentLandmarks(map, rand);
+    this._buildInteractablePickSystem();
     this._init3DGpsRibbon();
 
     this.applyTiming(timingId);
   }
 
-  // 1. Continuous 3.7km x 4.6km Sculpted Static Pune + Lonavala Terrain Mesh
+  // 1. Continuous 5.45km x 6.30km Sculpted Static Pune + Old City + Lonavala Terrain Mesh (with tiled grass texture!)
   _buildTerrainMesh(map) {
-    const segsX = 210;
-    const segsZ = 250;
+    const segsX = 240;
+    const segsZ = 270;
     const spanX = WORLD_BOUNDS.maxX - WORLD_BOUNDS.minX;
     const spanZ = WORLD_BOUNDS.maxZ - WORLD_BOUNDS.minZ;
     const centerX = (WORLD_BOUNDS.minX + WORLD_BOUNDS.maxX) * 0.5;
@@ -759,17 +904,31 @@ export class PuneWorld {
     geo.rotateX(-Math.PI / 2);
     geo.translate(centerX, 0, centerZ);
 
+    // Tile grass & natural turf texture seamlessly at ~14m real-world repeat across the entire terrain!
+    const uvAttr = geo.attributes.uv;
+    const tileX = spanX / 14.0;
+    const tileZ = spanZ / 14.0;
+    for (let i = 0; i < uvAttr.count; i++) {
+      uvAttr.setXY(i, uvAttr.getX(i) * tileX, uvAttr.getY(i) * tileZ);
+    }
+    uvAttr.needsUpdate = true;
+
     const pos = geo.attributes.position;
     const colors = new Float32Array(pos.count * 3);
 
     const colBasalt = new THREE.Color('#423d3a');
-    const colGrassOlive = new THREE.Color('#5a6b43');
-    const colLushGreen = new THREE.Color('#355e38');
-    const colLonavalaLush = new THREE.Color('#2f5c35');
+    const colGrassOlive = new THREE.Color('#5c7244');
+    const colLushGreen = new THREE.Color('#396b3c');
+    const colLonavalaLush = new THREE.Color('#326638');
     const colLakeShore = new THREE.Color('#6b6352');
-    const colWarmEarth = new THREE.Color('#6a5d4a');
-    const colUrban = new THREE.Color('#494c4f');
+    const colWarmEarth = new THREE.Color('#6c614c');
+    const colUrban = new THREE.Color('#4f574b');
+    const colOldCity = new THREE.Color('#5c5548');
     const c = new THREE.Color();
+
+    const cafe1 = map.nodes.cafe_nearby || { x: 1280, z: 680 };
+    const cafe2 = map.nodes.cafe_opposite || { x: 1320, z: -1340 };
+    const wf = map.nodes.waterfall || { x: -1740, z: -1580 };
 
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i);
@@ -779,13 +938,14 @@ export class PuneWorld {
       // Slight -0.18m offset directly under asphalt to prevent any z-fighting
       pos.setY(i, roadD < 14 ? h - 0.18 : h);
 
-      const inLonavala = z < -1280;
+      const inLonavala = z < -2100;
+      const inOldCity = map.isInsideOldCity ? map.isInsideOldCity(x, z) : false;
       const inLake = map.isInsideLake ? map.isInsideLake(x, z, 14) : null;
       const inGreenZone =
         inLonavala ||
-        Math.hypot(x - 470, z - 360) < 260 ||
-        Math.hypot(x - 540, z - -740) < 280 ||
-        Math.hypot(x - -940, z - -940) < 380;
+        Math.hypot(x - cafe1.x, z - cafe1.z) < 320 ||
+        Math.hypot(x - cafe2.x, z - cafe2.z) < 340 ||
+        Math.hypot(x - wf.x, z - wf.z) < 420;
 
       if (inLake) {
         c.copy(colLakeShore).lerp(colBasalt, 0.35);
@@ -796,13 +956,15 @@ export class PuneWorld {
       } else if (h > 10) {
         const rockBand = (h % 18) / 18;
         c.copy(inGreenZone ? colLushGreen : colGrassOlive);
-        if (rockBand > 0.52) c.lerp(colBasalt, 0.56);
+        if (rockBand > 0.52) c.lerp(colBasalt, 0.54);
       } else if (inGreenZone) {
-        c.copy(colLushGreen).lerp(colGrassOlive, 0.3);
-      } else if (x > -420 && x < 720 && z > -680 && z < 700) {
-        c.copy(colUrban).lerp(colWarmEarth, 0.22);
+        c.copy(colLushGreen).lerp(colGrassOlive, 0.25);
+      } else if (inOldCity) {
+        c.copy(colOldCity).lerp(colGrassOlive, 0.22);
+      } else if (x > -1280 && x < 1680 && z > -1480 && z < 1560) {
+        c.copy(colUrban).lerp(colGrassOlive, 0.38);
       } else {
-        c.copy(colGrassOlive).lerp(colWarmEarth, 0.35);
+        c.copy(colGrassOlive).lerp(colWarmEarth, 0.28);
       }
       colors[i * 3] = c.r;
       colors[i * 3 + 1] = c.g;
@@ -814,10 +976,12 @@ export class PuneWorld {
     geo.computeVertexNormals();
     this.terrainGeo = geo;
 
-    // True matte earth/grass/basalt material + physically-motivated night highway/city light scatter & ridge separation!
+    // Textured matte grass/earth/basalt terrain material + night highway/city light scatter & ridge separation!
+    const grassTex = createTerrainGrassTexture();
     const terrainMat = new THREE.MeshStandardMaterial({
+      map: grassTex,
       vertexColors: true,
-      roughness: 0.98,
+      roughness: 0.96,
       metalness: 0.0
     });
     const scatterUniforms = this.terrainShaderUniforms;
@@ -868,9 +1032,9 @@ export class PuneWorld {
     const terrain = new THREE.Mesh(geo, terrainMat);
     this.root.add(terrain);
 
-    // Wide horizon skirt below terrain (covers both Pune & Lonavala!)
+    // Wide horizon skirt below terrain (covers expanded Pune + Old City + Lonavala!)
     const skirt = new THREE.Mesh(
-      new THREE.PlaneGeometry(11000, 11000),
+      new THREE.PlaneGeometry(18000, 18000),
       new THREE.MeshStandardMaterial({ color: '#262b28', roughness: 0.99, metalness: 0.0 })
     );
     skirt.rotation.x = -Math.PI / 2;
@@ -993,12 +1157,12 @@ export class PuneWorld {
     scatterAttr.needsUpdate = true;
   }
 
-  // 2. Distant 360° Sahyadri Mountain Silhouette Ring surrounding BOTH Pune & Lonavala!
+  // 2. Distant 360° Sahyadri Mountain Silhouette Ring surrounding expanded Pune + Old City + Lonavala!
   _buildDistantSahyadriRing() {
     const segs = 128;
-    const radius = 3200;
-    const cx = -400;
-    const cz = -950;
+    const radius = 4700;
+    const cx = -420;
+    const cz = -920;
     const positions = [];
     const indices = [];
     for (let i = 0; i <= segs; i++) {
@@ -1099,12 +1263,219 @@ export class PuneWorld {
       this.root.add(pad);
     }
 
+    // Build Typical Indian Interlocking-Paver Sidewalks + Painted Kerb Blocks along Pune & Old City streets!
+    this._buildIndianSidewalks(map);
+    // Build Old City Car-Free Heritage Zone Entry Signboards (No Outside Cars — City Buses & Walkers Only!)
+    this._buildOldCityGateSigns(map);
     // Build Highway Jersey Median Barriers, Outer W-Beam Guardrails & Overhead Indian NH Portal Gantries!
     this._buildHighwayInfrastructure(map);
     // Build authentic Indian Roundabouts (Chauraha / Pune Chowk) with bright high-mast streetlights!
     this._buildIndianRoundabouts(map);
     // Build Indian IRC Turning Warning Roadsigns + Curve Chevrons at all non-roundabout junctions!
     this._buildTurningRoadsigns(map);
+  }
+
+  // 3a. Typical Indian Footpaths / Sidewalks (Interlocking Grey-Terracotta Paver Blocks + Painted Kerbs + Bollards!)
+  _buildIndianSidewalks(map) {
+    const sidewalkTex = createIndianSidewalkTexture();
+    const topMat = new THREE.MeshStandardMaterial({
+      map: sidewalkTex,
+      roughness: 0.94,
+      metalness: 0.0,
+      polygonOffset: true,
+      polygonOffsetFactor: -1
+    });
+    const kerbMat = new THREE.MeshStandardMaterial({
+      map: this.indianKerbTexture,
+      roughness: 0.9,
+      metalness: 0.0
+    });
+
+    const topPos = [];
+    const topNorm = [];
+    const topUv = [];
+    const topIdx = [];
+
+    const kerbPos = [];
+    const kerbNorm = [];
+    const kerbUv = [];
+    const kerbIdx = [];
+
+    const bollards = [];
+
+    const sidewalkStyles = new Set([
+      'pune_corridor',
+      'city_boulevard',
+      'hill_west_city_east',
+      'green_lane',
+      'old_city_lane',
+      'tekdi_climb'
+    ]);
+
+    for (const edge of map.edges) {
+      if (!sidewalkStyles.has(edge.style)) continue;
+      const samples = edge.samples;
+      const halfW = edge.width * 0.5;
+      const swW = edge.style === 'old_city_lane' ? 1.75 : 2.45;
+      const swH = 0.24;
+      const endTrim = edge.style === 'old_city_lane' ? 15.5 : 25.0;
+
+      for (const side of [-1, 1]) {
+        let stripOpen = false;
+        let prevBase = -1;
+        let prevKerbBase = -1;
+
+        for (let i = 0; i < samples.length; i++) {
+          const s = samples[i];
+          const nearEnd = s.s < endTrim || edge.length - s.s < endTrim;
+          const innerX = s.pos.x + s.right.x * side * halfW;
+          const innerZ = s.pos.z + s.right.z * side * halfW;
+          const outerX = s.pos.x + s.right.x * side * (halfW + swW);
+          const outerZ = s.pos.z + s.right.z * side * (halfW + swW);
+          const nearParking = map.isInsideParkingLot && map.isInsideParkingLot(outerX, outerZ, null, 2.2);
+
+          if (nearEnd || nearParking) {
+            stripOpen = false;
+            prevBase = -1;
+            prevKerbBase = -1;
+            continue;
+          }
+
+          const yBot = s.pos.y + 0.02;
+          const yTop = s.pos.y + swH;
+          const vCoord = s.s / 3.4;
+
+          // Sidewalk paved top deck quad vertices
+          const tBase = topPos.length / 3;
+          if (side > 0) {
+            topPos.push(innerX, yTop, innerZ, outerX, yTop, outerZ);
+            topUv.push(0, vCoord, 1, vCoord);
+          } else {
+            topPos.push(outerX, yTop, outerZ, innerX, yTop, innerZ);
+            topUv.push(1, vCoord, 0, vCoord);
+          }
+          topNorm.push(0, 1, 0, 0, 1, 0);
+
+          // Vertical painted Indian black-and-white concrete kerb face facing the asphalt
+          const kBase = kerbPos.length / 3;
+          const knx = -s.right.x * side;
+          const knz = -s.right.z * side;
+          const kv = s.s / 6.0;
+          kerbPos.push(innerX, yBot, innerZ, innerX, yTop, innerZ);
+          kerbNorm.push(knx, 0, knz, knx, 0, knz);
+          kerbUv.push(kv, 0, kv, 1);
+
+          if (stripOpen && prevBase >= 0) {
+            topIdx.push(prevBase, prevBase + 1, tBase, prevBase + 1, tBase + 1, tBase);
+            if (side > 0) {
+              kerbIdx.push(prevKerbBase, kBase, prevKerbBase + 1, prevKerbBase + 1, kBase, kBase + 1);
+            } else {
+              kerbIdx.push(prevKerbBase, prevKerbBase + 1, kBase, prevKerbBase + 1, kBase + 1, kBase);
+            }
+          } else {
+            // Place a classic yellow-black Indian corner bollard where sidewalk starts after a junction!
+            bollards.push({
+              x: innerX + s.right.x * side * 0.42,
+              y: yTop,
+              z: innerZ + s.right.z * side * 0.42
+            });
+          }
+
+          stripOpen = true;
+          prevBase = tBase;
+          prevKerbBase = kBase;
+        }
+      }
+    }
+
+    if (topPos.length) {
+      const topGeo = new THREE.BufferGeometry();
+      topGeo.setAttribute('position', new THREE.Float32BufferAttribute(topPos, 3));
+      topGeo.setAttribute('normal', new THREE.Float32BufferAttribute(topNorm, 3));
+      topGeo.setAttribute('uv', new THREE.Float32BufferAttribute(topUv, 2));
+      topGeo.setIndex(topIdx);
+      this.root.add(new THREE.Mesh(topGeo, topMat));
+    }
+    if (kerbPos.length) {
+      const kerbGeo = new THREE.BufferGeometry();
+      kerbGeo.setAttribute('position', new THREE.Float32BufferAttribute(kerbPos, 3));
+      kerbGeo.setAttribute('normal', new THREE.Float32BufferAttribute(kerbNorm, 3));
+      kerbGeo.setAttribute('uv', new THREE.Float32BufferAttribute(kerbUv, 2));
+      kerbGeo.setIndex(kerbIdx);
+      this.root.add(new THREE.Mesh(kerbGeo, kerbMat));
+    }
+    if (bollards.length) {
+      const bolGeo = new THREE.CylinderGeometry(0.11, 0.13, 0.78, 8);
+      const bolMat = new THREE.MeshStandardMaterial({ color: '#d4a62c', roughness: 0.76, metalness: 0.08 });
+      const capGeo = new THREE.CylinderGeometry(0.115, 0.115, 0.18, 8);
+      const capMat = new THREE.MeshStandardMaterial({ color: '#1d2026', roughness: 0.85 });
+      const dummy = new THREE.Object3D();
+      const bInst = new THREE.InstancedMesh(bolGeo, bolMat, bollards.length);
+      const cInst = new THREE.InstancedMesh(capGeo, capMat, bollards.length);
+      bollards.forEach((b, idx) => {
+        dummy.position.set(b.x, b.y + 0.39, b.z);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        bInst.setMatrixAt(idx, dummy.matrix);
+        dummy.position.set(b.x, b.y + 0.56, b.z);
+        dummy.updateMatrix();
+        cInst.setMatrixAt(idx, dummy.matrix);
+      });
+      bInst.instanceMatrix.needsUpdate = true;
+      cInst.instanceMatrix.needsUpdate = true;
+      this.root.add(bInst, cInst);
+    }
+  }
+
+  // 3a2. Old City Heritage Zone Entry Signs ("NO PRIVATE CARS — CITY BUSES & WALKERS ONLY")
+  _buildOldCityGateSigns(map) {
+    const signTex = createSignTexture(
+      'OLD CITY · NO PRIVATE CARS',
+      'CITY BUSES & WALKERS ONLY',
+      '#7a241c',
+      'जुने पुणे · खाजगी वाहनांना प्रवेश बंद'
+    );
+    const signMat = new THREE.MeshBasicMaterial({ map: signTex, color: '#f0ece4' });
+    this.parkingSignMats.push(signMat);
+    const postMat = new THREE.MeshStandardMaterial({ color: '#4c525e', roughness: 0.82, metalness: 0.15 });
+    const postGeo = new THREE.CylinderGeometry(0.08, 0.1, 3.6, 7);
+    const boardBackGeo = new THREE.BoxGeometry(3.4, 1.12, 0.1);
+    const boardFaceGeo = new THREE.PlaneGeometry(3.32, 1.04);
+
+    for (const edge of map.edges) {
+      if (!edge.oldCityRestricted) continue;
+      const fromNd = map.nodes[edge.from];
+      const toNd = map.nodes[edge.to];
+      const gateways = [];
+      if (!fromNd.isOldCity || edge.from === 'oc_s') gateways.push({ s: edge.samples[Math.min(3, edge.samples.length - 1)], dirSign: 1 });
+      if (!toNd.isOldCity || edge.to === 'oc_s') gateways.push({ s: edge.samples[Math.max(0, edge.samples.length - 4)], dirSign: -1 });
+
+      for (const gw of gateways) {
+        const s = gw.s;
+        const side = gw.dirSign > 0 ? -1 : 1; // Left sidewalk approaching the Old City gate!
+        const sx = s.pos.x + s.right.x * side * (edge.width * 0.5 + 1.5);
+        const sz = s.pos.z + s.right.z * side * (edge.width * 0.5 + 1.5);
+        const yaw = Math.atan2(-s.flatTan.x * gw.dirSign, -s.flatTan.z * gw.dirSign);
+
+        const sg = new THREE.Group();
+        sg.position.set(sx, s.pos.y, sz);
+        sg.rotation.y = yaw;
+        const pL = new THREE.Mesh(postGeo, postMat);
+        pL.position.set(-1.25, 1.8, 0);
+        const pR = new THREE.Mesh(postGeo, postMat);
+        pR.position.set(1.25, 1.8, 0);
+        const back = new THREE.Mesh(boardBackGeo, postMat);
+        back.position.set(0, 3.1, 0);
+        const f1 = new THREE.Mesh(boardFaceGeo, signMat);
+        f1.position.set(0, 3.1, 0.06);
+        const f2 = new THREE.Mesh(boardFaceGeo, signMat);
+        f2.position.set(0, 3.1, -0.06);
+        f2.rotation.y = Math.PI;
+        sg.add(pL, pR, back, f1, f2);
+        this.root.add(sg);
+      }
+    }
   }
 
   // 3b. 3D Sahyadri Mountain Highway Tunnel (Vaulted Concrete Bore, Overhead Lights, Portals & Sculpted Mountain Ridge!)
@@ -1511,8 +1882,8 @@ export class PuneWorld {
 
     // Pass B: Scenic hillside & lakeside retreats slightly further back from the highway
     for (let k = 0; k < 48; k++) {
-      const hx = -1820 + rand() * 940;
-      const hz = -2780 + rand() * 1280;
+      const hx = lonNode.x - 460 + rand() * 940;
+      const hz = lonNode.z - 460 + rand() * 1280;
       tryAddHouse(hx, hz, rand() * Math.PI * 2, rand() < 0.45);
     }
 
@@ -2224,13 +2595,14 @@ export class PuneWorld {
           );
           if (nearGantry) continue;
           // Double-arm Indian National Highway central median light pole illuminating all 6 lanes!
-          poles.push({ pos: s.pos.clone(), yaw, side: 0, isHighwayDual: true });
+          const hwArmYaw = Math.atan2(-s.right.z, s.right.x);
+          poles.push({ pos: s.pos.clone(), yaw, armYaw: hwArmYaw, side: 0, isHighwayDual: true, right: s.right.clone(), armLen: 4.5 });
           for (const armSide of [-1, 1]) {
             const bulbPos = s.pos
               .clone()
               .addScaledVector(s.right, armSide * 2.1)
-              .add(new THREE.Vector3(0, 9.2, 0));
-            bulbs.push({ pos: bulbPos, yaw });
+              .add(new THREE.Vector3(0, 9.22, 0));
+            bulbs.push({ pos: bulbPos, yaw: hwArmYaw, hoodPos: bulbPos.clone().add(new THREE.Vector3(0, 0.14, 0)) });
             this.streetBulbPositions.push(bulbPos);
             pools.push({
               pos: s.pos
@@ -2260,27 +2632,34 @@ export class PuneWorld {
         }
 
         const side = i % 2 === 0 ? 1 : -1;
-        const lat = side * (edge.width * 0.5 + 1.4);
+        const isOldCityRoad = edge.style === 'old_city_lane';
+        const sidewalkOffset = isOldCityRoad ? 1.45 : isLonavalaRoad ? 1.45 : 2.1;
+        const lat = side * (edge.width * 0.5 + sidewalkOffset);
         const base = s.pos.clone().addScaledVector(s.right, lat);
         // Keep regular roadside poles clear of roundabout plazas (chaurahas have their own central high-mast tower!)
         const nearRb = (map.roundabouts || []).some(
           (rb) => Math.hypot(base.x - rb.x, base.z - rb.z) < rb.outerRadius + 3.5
         );
         if (nearRb) continue;
-        poles.push({ pos: base, yaw, side });
 
-        const bulbPos = s.pos
-          .clone()
-          .addScaledVector(s.right, side * (edge.width * 0.5 - 1.25))
-          .add(new THREE.Vector3(0, 8.6, 0));
-        bulbs.push({ pos: bulbPos, yaw });
+        // Exact inward vector pointing strictly FROM pole ON sidewalk OVER the road carriageway!
+        const inward = s.right.clone().multiplyScalar(-side).normalize();
+        const armLen = isOldCityRoad ? 2.4 : 3.0;
+        const armYaw = Math.atan2(-inward.z, inward.x); // Aligns local +X strictly along `inward`!
+        poles.push({ pos: base, yaw, armYaw, side, inward, armLen, isHighwayDual: false });
+
+        // Luminaire hood & glowing LED diffuser attach directly at the roadward tip of the cantilever arm!
+        const armTip = base.clone().addScaledVector(inward, armLen - 0.16);
+        const hoodPos = new THREE.Vector3(armTip.x, base.y + 8.72, armTip.z);
+        const bulbPos = new THREE.Vector3(armTip.x, base.y + 8.58, armTip.z);
+        bulbs.push({ pos: bulbPos, yaw: armYaw, hoodPos });
         this.streetBulbPositions.push(bulbPos);
         pools.push({
           pos: s.pos
             .clone()
-            .addScaledVector(s.right, side * (edge.width * 0.26))
+            .addScaledVector(s.right, side * (edge.width * 0.24))
             .add(new THREE.Vector3(0, 0.13, 0)),
-          scale: isLonavalaRoad ? 0.82 : 1.18
+          scale: isLonavalaRoad ? 0.82 : isOldCityRoad ? 0.95 : 1.18
         });
 
         if (isLonavalaRoad) {
@@ -2316,11 +2695,13 @@ export class PuneWorld {
 
     const dummy = new THREE.Object3D();
     if (poles.length) {
-      const poleMat = new THREE.MeshStandardMaterial({ color: '#49505c', metalness: 0.1, roughness: 0.86 });
-      const shaftGeo = new THREE.CylinderGeometry(0.11, 0.16, 8.8, 6);
-      const armGeo = new THREE.BoxGeometry(2.9, 0.14, 0.14);
+      const poleMat = new THREE.MeshStandardMaterial({ color: '#49505c', metalness: 0.18, roughness: 0.78 });
+      const shaftGeo = new THREE.CylinderGeometry(0.11, 0.16, 8.8, 7);
+      const armGeo = new THREE.BoxGeometry(1.0, 0.14, 0.14);
+      const braceGeo = new THREE.BoxGeometry(0.9, 0.08, 0.08);
       const shaftInst = new THREE.InstancedMesh(shaftGeo, poleMat, poles.length);
       const armInst = new THREE.InstancedMesh(armGeo, poleMat, poles.length);
+      const braceInst = new THREE.InstancedMesh(braceGeo, poleMat, poles.length);
 
       poles.forEach((p, idx) => {
         const poleHScale = p.isHighwayDual ? 1.08 : 1.0;
@@ -2331,32 +2712,64 @@ export class PuneWorld {
         shaftInst.setMatrixAt(idx, dummy.matrix);
 
         if (p.isHighwayDual) {
-          dummy.position.set(p.pos.x, p.pos.y + 9.35, p.pos.z);
-          dummy.scale.set(1.55, 1, 1);
+          dummy.position.set(p.pos.x, p.pos.y + 9.38, p.pos.z);
+          dummy.rotation.set(0, p.armYaw, 0);
+          dummy.scale.set(p.armLen, 1, 1);
+          dummy.updateMatrix();
+          armInst.setMatrixAt(idx, dummy.matrix);
+
+          dummy.position.set(p.pos.x, p.pos.y + 9.05, p.pos.z);
+          dummy.rotation.set(0, p.armYaw, 0);
+          dummy.scale.set(1.2, 1, 1);
+          dummy.updateMatrix();
+          braceInst.setMatrixAt(idx, dummy.matrix);
         } else {
+          // Cantilever arm starts cleanly at pole top (x=0) and reaches strictly INWARD over road (+inward * armLen)!
+          const halfArm = p.armLen * 0.5;
           dummy.position.set(
-            p.pos.x - Math.cos(p.yaw) * p.side * 1.25,
-            p.pos.y + 8.75,
-            p.pos.z + Math.sin(p.yaw) * p.side * 1.25
+            p.pos.x + p.inward.x * halfArm,
+            p.pos.y + 8.76,
+            p.pos.z + p.inward.z * halfArm
           );
-          dummy.scale.set(1, 1, 1);
+          dummy.rotation.set(0, p.armYaw, 0);
+          dummy.scale.set(p.armLen, 1, 1);
+          dummy.updateMatrix();
+          armInst.setMatrixAt(idx, dummy.matrix);
+
+          // Diagonal support bracket connecting pole shaft cleanly to cantilever arm!
+          dummy.position.set(
+            p.pos.x + p.inward.x * 0.42,
+            p.pos.y + 8.42,
+            p.pos.z + p.inward.z * 0.42
+          );
+          dummy.rotation.set(0, p.armYaw, 0.52);
+          dummy.scale.set(1.0, 1, 1);
+          dummy.updateMatrix();
+          braceInst.setMatrixAt(idx, dummy.matrix);
         }
-        dummy.updateMatrix();
-        armInst.setMatrixAt(idx, dummy.matrix);
       });
       shaftInst.instanceMatrix.needsUpdate = true;
       armInst.instanceMatrix.needsUpdate = true;
-      this.root.add(shaftInst, armInst);
+      braceInst.instanceMatrix.needsUpdate = true;
+      this.root.add(shaftInst, armInst, braceInst);
     }
 
     if (bulbs.length) {
+      const hoodMat = new THREE.MeshStandardMaterial({ color: '#353b45', metalness: 0.25, roughness: 0.65 });
+      const hoodInst = new THREE.InstancedMesh(new THREE.BoxGeometry(1.16, 0.16, 0.52), hoodMat, bulbs.length);
       const bInst = new THREE.InstancedMesh(
-        new THREE.BoxGeometry(1.18, 0.26, 0.54),
+        new THREE.BoxGeometry(1.02, 0.14, 0.42),
         this.lampBulbMat,
         bulbs.length
       );
       const haloPositions = new Float32Array(bulbs.length * 3);
       bulbs.forEach((b, idx) => {
+        dummy.position.copy(b.hoodPos || b.pos);
+        dummy.rotation.set(0, b.yaw, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        hoodInst.setMatrixAt(idx, dummy.matrix);
+
         dummy.position.copy(b.pos);
         dummy.rotation.set(0, b.yaw, 0);
         dummy.scale.set(1, 1, 1);
@@ -2367,13 +2780,14 @@ export class PuneWorld {
         haloPositions[idx * 3 + 1] = b.pos.y - 0.12;
         haloPositions[idx * 3 + 2] = b.pos.z;
       });
+      hoodInst.instanceMatrix.needsUpdate = true;
       bInst.instanceMatrix.needsUpdate = true;
       this.lampBulbMesh = bInst;
 
       const haloGeo = new THREE.BufferGeometry();
       haloGeo.setAttribute('position', new THREE.BufferAttribute(haloPositions, 3));
       this.lampHaloPoints = new THREE.Points(haloGeo, this.lampHaloMat);
-      this.root.add(bInst, this.lampHaloPoints);
+      this.root.add(hoodInst, bInst, this.lampHaloPoints);
     }
 
     if (scatterHazePts.length) {
@@ -3044,6 +3458,28 @@ export class PuneWorld {
           label: 'Garden Bench'
         });
       }
+      // Register every Society Garden Bench as sittable with Q!
+      const bFwdX = Math.sin(bs.rotY);
+      const bFwdZ = Math.cos(bs.rotY);
+      this.interactables.push({
+        id: `garden_bench_${bs.x}_${bs.z}`,
+        kind: 'sit_chair',
+        mode: 'sit',
+        label: 'Garden Bench',
+        verb: 'sit on Garden Bench',
+        buttonLabel: 'Sit on Bench (Q)',
+        x: nd.x + bs.x,
+        y: nd.y,
+        z: nd.z + bs.z,
+        radius: 2.3,
+        seatX: nd.x + bs.x,
+        seatY: nd.y + 0.58,
+        seatZ: nd.z + bs.z,
+        seatYaw: bs.rotY,
+        standX: nd.x + bs.x + bFwdX * 1.1,
+        standY: nd.y + 0.08,
+        standZ: nd.z + bs.z + bFwdZ * 1.1
+      });
     }
 
     // Lush Curated Society Garden Trees & Colorful Marigold/Bougainvillea Flowerbeds
@@ -3357,11 +3793,14 @@ export class PuneWorld {
       });
     }
 
-    const intWallMat = new THREE.MeshStandardMaterial({ color: '#f0eadf', roughness: 0.9, metalness: 0.0 });
-    const accentWallMat = new THREE.MeshStandardMaterial({ color: '#ddd1bf', roughness: 0.9, metalness: 0.0 });
+    // Crisp WHITE interior walls & ceiling inside Flat 601 vs warm YELLOW paint in the outside 6th-floor Lift Lobby!
+    const intWallMat = new THREE.MeshStandardMaterial({ color: '#f7f8fa', roughness: 0.88, metalness: 0.0 });
+    const accentWallMat = new THREE.MeshStandardMaterial({ color: '#f2f4f7', roughness: 0.88, metalness: 0.0 });
+    const lobbyWallMat = new THREE.MeshStandardMaterial({ color: '#e8d5a8', roughness: 0.9, metalness: 0.0 });
     const bathTileMat = new THREE.MeshStandardMaterial({ color: '#c8d8dc', roughness: 0.72, metalness: 0.04 });
     const ceramicMat = new THREE.MeshStandardMaterial({ color: '#eceef0', roughness: 0.45, metalness: 0.08 });
-    const ceilingMat = new THREE.MeshStandardMaterial({ color: '#f4f1ea', roughness: 0.92, metalness: 0.0 });
+    const ceilingMat = new THREE.MeshStandardMaterial({ color: '#fbfcfd', roughness: 0.9, metalness: 0.0 });
+    const lobbyCeilingMat = new THREE.MeshStandardMaterial({ color: '#f0e2be', roughness: 0.9, metalness: 0.0 });
     const livingTileMat = new THREE.MeshStandardMaterial({ color: '#e5ddd0', roughness: 0.76, metalness: 0.03 });
     const kitchenTileMat = new THREE.MeshStandardMaterial({ color: '#c4bfb6', roughness: 0.82, metalness: 0.02 });
     const bedWoodFloorMat = new THREE.MeshStandardMaterial({ color: '#9c7350', roughness: 0.8, metalness: 0.04 });
@@ -3396,11 +3835,13 @@ export class PuneWorld {
     const eastBalconyFloor = new THREE.Mesh(new THREE.BoxGeometry(balXMax - fxMax + 0.12, 0.22, fzMid - fzMin), balconyTileMat);
     eastBalconyFloor.position.set((fxMax + balXMax) * 0.5, fY - 0.11, (fzMin + fzMid) * 0.5);
 
-    const flatCeiling = new THREE.Mesh(new THREE.BoxGeometry(fxMax - lobXMin + 0.2, 0.28, fzMax - fzMin + 0.2), ceilingMat);
-    flatCeiling.position.set((lobXMin + fxMax) * 0.5, fY + roomH + 0.14, fzMid);
+    const flatCeiling = new THREE.Mesh(new THREE.BoxGeometry(fxMax - fxMin + 0.16, 0.28, fzMax - fzMin + 0.2), ceilingMat);
+    flatCeiling.position.set((fxMin + fxMax) * 0.5, fY + roomH + 0.14, fzMid);
+    const lobbyCeiling6 = new THREE.Mesh(new THREE.BoxGeometry(fxMin - lobXMin + 0.12, 0.28, fzMax - fzMin + 0.2), lobbyCeilingMat);
+    lobbyCeiling6.position.set((lobXMin + fxMin) * 0.5, fY + roomH + 0.14, fzMid);
     const balCeiling = new THREE.Mesh(new THREE.BoxGeometry(balXMax - fxMax + 0.12, 0.2, fzMid - fzMin), stoneMat);
     balCeiling.position.set((fxMax + balXMax) * 0.5, fY + roomH + 0.1, (fzMin + fzMid) * 0.5);
-    g.add(lobbyFloor6, livingFloor, bedroomFloor, kitchenFloor, bathFloor, eastBalconyFloor, flatCeiling, balCeiling);
+    g.add(lobbyFloor6, livingFloor, bedroomFloor, kitchenFloor, bathFloor, eastBalconyFloor, flatCeiling, lobbyCeiling6, balCeiling);
 
     // Helper for crisp 6th-floor interior/exterior walls
     const addFlatWall = (cx, cz, w, d, mat = intWallMat, h = roomH, yBase = fY, label = 'Flat 601 Wall') => {
@@ -3422,10 +3863,12 @@ export class PuneWorld {
       return m;
     };
 
-    // Perimeter Walls of 6th-Floor Lift Lobby + Flat 601 (x = 32.60..45.80, lz = 39.43..48.57)
-    addFlatWall((lobXMin + fxMax) * 0.5, fzMin, fxMax - lobXMin, 0.18, intWallMat); // North wall
-    addFlatWall((lobXMin + fxMax) * 0.5, fzMax, fxMax - lobXMin, 0.18, intWallMat); // South wall
-    addFlatWall(lobXMin, fzMid, 0.18, fzMax - fzMin, intWallMat);                   // West lift lobby wall
+    // Perimeter Walls: Warm Yellow in Outside Lift Lobby (x = 32.60..36.66) & Crisp White inside Flat 601 (x = 36.66..45.80)!
+    addFlatWall((lobXMin + fxMin) * 0.5, fzMin, fxMin - lobXMin, 0.18, lobbyWallMat); // Lobby North wall (yellow)
+    addFlatWall((lobXMin + fxMin) * 0.5, fzMax, fxMin - lobXMin, 0.18, lobbyWallMat); // Lobby South wall (yellow)
+    addFlatWall(lobXMin, fzMid, 0.18, fzMax - fzMin, lobbyWallMat);                   // Lobby West wall (yellow)
+    addFlatWall((fxMin + fxMax) * 0.5, fzMin, fxMax - fxMin, 0.18, intWallMat);       // House North wall (white)
+    addFlatWall((fxMin + fxMax) * 0.5, fzMax, fxMax - fxMin, 0.18, intWallMat);       // House South wall (white)
 
     // East Exterior Wall (x = 45.80):
     // - Living Room Wide 3.20m Open East Balcony Sliding Glass Door: lz = 40.15..43.35!
@@ -3440,32 +3883,179 @@ export class PuneWorld {
       sFrame.position.set(fxMax, fY + 1.28, sz);
       g.add(sPane, sFrame);
     }
-    // - Bedroom Wide 2.60m East-Facing Skyline Window: lz = 44.95..47.55!
+    // - Bedroom Wide 2.60m East-Facing Slideable Glass Window: lz = 44.95..47.55 (Q to open/close!)
     addFlatWall(fxMax, 44.72, 0.20, 0.46, intWallMat);
     addFlatWall(fxMax, 48.06, 0.20, 1.02, intWallMat);
     addFlatWall(fxMax, 46.25, 0.20, 2.62, intWallMat, 0.92, fY);
     addFlatWall(fxMax, 46.25, 0.20, 2.62, intWallMat, 0.64, fY + 2.48);
-    const bedWinEast = new THREE.Mesh(new THREE.PlaneGeometry(2.58, 1.56), balconyGlassMat);
-    bedWinEast.position.set(fxMax, fY + 1.70, 46.25);
-    bedWinEast.rotation.y = Math.PI / 2;
-    g.add(balLintel, bedWinEast);
+
+    // Outer dark-aluminum 2-track sliding window frame
+    const wFrameTop = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.06, 2.62), ironMat);
+    wFrameTop.position.set(fxMax, fY + 2.45, 46.25);
+    const wFrameBot = wFrameTop.clone();
+    wFrameBot.position.y = fY + 0.95;
+    const wFrameN = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.54, 0.06), ironMat);
+    wFrameN.position.set(fxMax, fY + 1.70, 44.97);
+    const wFrameS = wFrameN.clone();
+    wFrameS.position.z = 47.53;
+
+    const buildWindowSash = (sashW, sashH, xOff) => {
+      const sg = new THREE.Group();
+      const pane = new THREE.Mesh(new THREE.BoxGeometry(0.025, sashH - 0.08, sashW - 0.08), balconyGlassMat);
+      const topR = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, sashW), ironMat);
+      topR.position.y = sashH * 0.5 - 0.025;
+      const botR = topR.clone();
+      botR.position.y = -sashH * 0.5 + 0.025;
+      const leftR = new THREE.Mesh(new THREE.BoxGeometry(0.05, sashH, 0.05), ironMat);
+      leftR.position.z = -sashW * 0.5 + 0.025;
+      const rightR = leftR.clone();
+      rightR.position.z = sashW * 0.5 - 0.025;
+      sg.add(pane, topR, botR, leftR, rightR);
+      sg.position.set(fxMax + xOff, fY + 1.70, 0);
+      return sg;
+    };
+
+    // Fixed North glass sash (lz = 44.98..46.28)
+    const bedWinFixed = buildWindowSash(1.30, 1.48, 0.03);
+    bedWinFixed.position.z = 45.63;
+    // Slideable South glass sash (slides smoothly between closed lz=46.88 and open lz=45.72!)
+    const bedWinSlide = buildWindowSash(1.30, 1.48, -0.03);
+    bedWinSlide.position.z = 45.72; // Start OPEN for fresh Pune breeze!
+    const winHandle = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.22, 0.03), liftSteelMat);
+    winHandle.position.set(-0.04, 0, 0.52);
+    bedWinSlide.add(winHandle);
+    g.add(balLintel, wFrameTop, wFrameBot, wFrameN, wFrameS, bedWinFixed, bedWinSlide);
+
+    const winInteract = {
+      id: 'flat601_bedroom_window',
+      kind: 'toggle_window',
+      label: 'Bedroom Sliding Window',
+      verb: 'close Bedroom Window',
+      buttonLabel: 'Close Window (Q)',
+      x: nd.x + 45.52,
+      y: nd.y + fY,
+      z: nd.z + 46.48,
+      radius: 1.55
+    };
+    this.interactables.push(winInteract);
+    this.flatBedroomWindow = {
+      mesh: bedWinSlide,
+      openZ: 45.72,
+      closedZ: 46.88,
+      currentZ: 45.72,
+      isOpen: true,
+      interactable: winInteract
+    };
 
     // Interior Partition Walls inside exact 30×30 ft Square!
-    // (1) Lift Lobby <-> Flat 601 West Wall (x = 36.66): Main Front Door at lz = 40.95..42.45 (1.50 m wide!)
+    // (1) Lift Lobby <-> Flat 601 West Wall (x = 36.66): White on house interior, warm Yellow facing outside Lift Lobby!
     addFlatWall(fxMin, 40.19, 0.16, 1.52, intWallMat);
     addFlatWall(fxMin, 45.51, 0.16, 6.12, intWallMat);
     const mainDoorLintel = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.64, 1.54), intWallMat);
     mainDoorLintel.position.set(fxMin, fY + roomH - 0.32, 41.70);
-    const frontDoorLeaf = new THREE.Mesh(new THREE.BoxGeometry(1.05, 2.46, 0.07), darkWoodMat);
-    frontDoorLeaf.position.set(fxMin + 0.56, fY + 1.23, 40.98);
+    // Warm-yellow exterior paint veneer facing West into the 6th-Floor Lift Lobby
+    const lobFaceN = new THREE.Mesh(new THREE.PlaneGeometry(1.52, roomH), lobbyWallMat);
+    lobFaceN.position.set(fxMin - 0.085, fY + roomH * 0.5, 40.19);
+    lobFaceN.rotation.y = -Math.PI / 2;
+    const lobFaceS = new THREE.Mesh(new THREE.PlaneGeometry(6.12, roomH), lobbyWallMat);
+    lobFaceS.position.set(fxMin - 0.085, fY + roomH * 0.5, 45.51);
+    lobFaceS.rotation.y = -Math.PI / 2;
+    const lobFaceTop = new THREE.Mesh(new THREE.PlaneGeometry(1.54, 0.64), lobbyWallMat);
+    lobFaceTop.position.set(fxMin - 0.085, fY + roomH - 0.32, 41.70);
+    lobFaceTop.rotation.y = -Math.PI / 2;
+    // Hinged Interactive Flat 601 Main Teakwood Door (Q to open/close, real solid collision when closed!)
+    const doorFrameN = new THREE.Mesh(new THREE.BoxGeometry(0.2, 2.52, 0.08), darkWoodMat);
+    doorFrameN.position.set(fxMin, fY + 1.26, 40.96);
+    const doorFrameS = doorFrameN.clone();
+    doorFrameS.position.z = 42.44;
+    const doorFrameTop = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.08, 1.56), darkWoodMat);
+    doorFrameTop.position.set(fxMin, fY + 2.50, 41.70);
+
+    const doorBrassMat = new THREE.MeshStandardMaterial({ color: '#cfa042', roughness: 0.45, metalness: 0.42 });
+    const mainDoorPivot = new THREE.Group();
+    mainDoorPivot.position.set(fxMin, fY, 40.98);
+    const frontDoorLeaf = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.46, 1.44), darkWoodMat);
+    frontDoorLeaf.position.set(0, 1.23, 0.72);
+    const doorTrimPanel = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.85, 0.98), woodMat);
+    doorTrimPanel.position.set(0, 1.28, 0.72);
+    const doorHandleIn = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 0.04), doorBrassMat);
+    doorHandleIn.position.set(0.05, 1.12, 1.26);
+    const doorHandleOut = doorHandleIn.clone();
+    doorHandleOut.position.x = -0.05;
+    mainDoorPivot.add(frontDoorLeaf, doorTrimPanel, doorHandleIn, doorHandleOut);
+    mainDoorPivot.rotation.y = Math.PI * 0.48; // Starts open welcomingly inward!
+
+    const mainDoorCollider = this.map
+      ? this.map.addClimbableBox({
+          x: nd.x + fxMin,
+          z: nd.z + 41.70,
+          halfW: 0.12,
+          halfL: 0.74,
+          baseY: nd.y + fY - 0.1,
+          topY: nd.y + fY + 2.55,
+          label: 'Flat 601 Main Door',
+          solidSides: false, // Open at start -> toggled to true when door closes!
+          climbable: false
+        })
+      : null;
+
+    const mainDoorInteract = {
+      id: 'flat601_main_door',
+      kind: 'toggle_door',
+      label: 'Flat 601 Main Door',
+      verb: 'close House Door',
+      buttonLabel: 'Close Door (Q)',
+      x: nd.x + fxMin,
+      y: nd.y + fY,
+      z: nd.z + 41.70,
+      radius: 1.75
+    };
+    this.interactables.push(mainDoorInteract);
+    this.flatMainDoor = {
+      pivot: mainDoorPivot,
+      openYaw: Math.PI * 0.48,
+      closedYaw: 0,
+      currentYaw: Math.PI * 0.48,
+      isOpen: true,
+      collider: mainDoorCollider,
+      interactable: mainDoorInteract
+    };
+
     const flatPlaqueTex = createSignTexture('FLAT 601', '1-BHK · 30×30 FT', '#3d2417', 'घर · ६०१');
     const flatPlaque = new THREE.Mesh(
       new THREE.PlaneGeometry(1.15, 0.42),
       new THREE.MeshBasicMaterial({ map: flatPlaqueTex })
     );
-    flatPlaque.position.set(fxMin - 0.10, fY + 2.74, 41.70);
+    flatPlaque.position.set(fxMin - 0.105, fY + 2.74, 41.70);
     flatPlaque.rotation.y = -Math.PI / 2;
-    g.add(mainDoorLintel, frontDoorLeaf, flatPlaque);
+    g.add(mainDoorLintel, lobFaceN, lobFaceS, lobFaceTop, doorFrameN, doorFrameS, doorFrameTop, mainDoorPivot, flatPlaque);
+
+    // Non-interactable Neighbor House Doors on 6th Floor Lobby (Flats 602, 603 & 604 for authentic 4-flat floor!)
+    const addNeighborDoor = (dx, dz, rotY, flatNo, marathiNo) => {
+      const dg = new THREE.Group();
+      dg.position.set(dx, fY, dz);
+      dg.rotation.y = rotY;
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(1.52, 2.52, 0.12), darkWoodMat);
+      frame.position.set(0, 1.26, 0);
+      const leaf = new THREE.Mesh(new THREE.BoxGeometry(1.36, 2.42, 0.14), woodMat);
+      leaf.position.set(0, 1.21, 0.01);
+      const handle = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.16, 0.08), doorBrassMat);
+      handle.position.set(0.48, 1.12, 0.09);
+      const peephole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.04, 8), doorBrassMat);
+      peephole.rotation.x = Math.PI / 2;
+      peephole.position.set(0, 1.62, 0.08);
+      const pTex = createSignTexture(`FLAT ${flatNo}`, 'SAHYADRI HEIGHTS', '#2e211b', `फ्लॅट ${marathiNo}`);
+      const plaque = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.92, 0.34),
+        new THREE.MeshBasicMaterial({ map: pTex })
+      );
+      plaque.position.set(0, 2.74, 0.07);
+      dg.add(frame, leaf, handle, peephole, plaque);
+      g.add(dg);
+    };
+    addNeighborDoor(34.65, fzMin + 0.11, 0, '602', '६०२');           // North lobby wall facing South
+    addNeighborDoor(34.65, fzMax - 0.11, Math.PI, '603', '६०३');     // South lobby wall facing North
+    addNeighborDoor(fxMin - 0.11, 46.55, -Math.PI / 2, '604', '६०४'); // East lobby wall South end facing West
 
     // (2) Living Room <-> Kitchen & Bedroom Divider (lz = 44.00):
     // - Kitchen Open Archway: x = 37.65..39.45 (1.80 m wide!)
@@ -3535,8 +4125,8 @@ export class PuneWorld {
     railTopS.position.z = fzMid - 0.07;
     g.add(railTopE, railTopN, railTopS);
 
-    // Cozy Balcony Chairs + Morning Chai Table + Terracotta Flower Pots facing EAST!
-    for (const cz of [40.45, 43.05]) {
+    // Cozy Balcony Chairs + Morning Chai Table + Terracotta Flower Pots facing EAST (sittable with Q!)
+    for (const [idx, cz] of [40.45, 43.05].entries()) {
       const chairSeat = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.09, 0.62), woodMat);
       chairSeat.position.set(46.75, fY + 0.44, cz);
       const chairBack = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.52, 0.62), woodMat);
@@ -3544,6 +4134,25 @@ export class PuneWorld {
       const chairBase = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.22, 0.42, 8), ironMat);
       chairBase.position.set(46.75, fY + 0.21, cz);
       g.add(chairSeat, chairBack, chairBase);
+      this.interactables.push({
+        id: `balcony_chair_${idx}`,
+        kind: 'sit_chair',
+        mode: 'sit',
+        label: 'Balcony Chair',
+        verb: 'sit on Balcony Chair',
+        buttonLabel: 'Sit on Chair (Q)',
+        x: nd.x + 46.75,
+        y: nd.y + fY,
+        z: nd.z + cz,
+        radius: 1.85,
+        seatX: nd.x + 46.78,
+        seatY: nd.y + fY + 0.48,
+        seatZ: nd.z + cz,
+        seatYaw: Math.PI / 2, // Facing EAST across Pune skyline!
+        standX: nd.x + 46.55,
+        standY: nd.y + fY,
+        standZ: nd.z + 41.75
+      });
     }
     const balTableTop = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.055, 14), woodMat);
     balTableTop.position.set(47.2, fY + 0.58, 41.75);
@@ -3579,6 +4188,25 @@ export class PuneWorld {
     const cush3 = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.34, 0.16), cushionMat1);
     cush3.position.set(42.45, fY + 0.58, 39.86);
     g.add(sofaBase, sofaBack, sofaChaise, cush1, cush2, cush3);
+    this.interactables.push({
+      id: 'flat601_couch',
+      kind: 'sit_couch',
+      mode: 'sit',
+      label: 'Living Room Couch',
+      verb: 'sit on Couch',
+      buttonLabel: 'Sit on Couch (Q)',
+      x: nd.x + 41.55,
+      y: nd.y + fY,
+      z: nd.z + 40.35,
+      radius: 2.3,
+      seatX: nd.x + 41.45,
+      seatY: nd.y + fY + 0.44,
+      seatZ: nd.z + 40.18,
+      seatYaw: 0, // Facing South toward coffee table & flat-screen TV!
+      standX: nd.x + 41.45,
+      standY: nd.y + fY,
+      standZ: nd.z + 41.05
+    });
 
     // Teak Center Coffee Table + Chai Cup & Book
     const ctTop = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.07, 0.72), darkWoodMat);
@@ -3601,12 +4229,40 @@ export class PuneWorld {
     tvScreen.rotation.y = Math.PI;
     g.add(tvUnit, tvBezel, tvScreen);
 
-    // Cozy 4-Seater Dining Table in West Living Corner (x = 38.45, lz = 40.35)
+    // Cozy 4-Seater Dining Table + 2 Wooden Dining Chairs in West Living Corner (sittable with Q!)
     const dinTop = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.07, 0.88), woodMat);
     dinTop.position.set(38.45, fY + 0.74, 40.32);
     const dinLeg = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.72, 0.52), darkWoodMat);
     dinLeg.position.set(38.45, fY + 0.36, 40.32);
     g.add(dinTop, dinLeg);
+    for (const [dIdx, dcx, dYaw] of [[0, 37.56, Math.PI / 2], [1, 39.34, -Math.PI / 2]]) {
+      const dcSeat = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.07, 0.46), woodMat);
+      dcSeat.position.set(dcx, fY + 0.45, 40.32);
+      const dcBack = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.48, 0.46), woodMat);
+      dcBack.position.set(dcx - Math.sin(dYaw) * 0.21, fY + 0.7, 40.32);
+      const dcLeg = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.44, 0.38), darkWoodMat);
+      dcLeg.position.set(dcx, fY + 0.22, 40.32);
+      g.add(dcSeat, dcBack, dcLeg);
+      this.interactables.push({
+        id: `dining_chair_${dIdx}`,
+        kind: 'sit_chair',
+        mode: 'sit',
+        label: 'Dining Chair',
+        verb: 'sit on Dining Chair',
+        buttonLabel: 'Sit on Chair (Q)',
+        x: nd.x + dcx,
+        y: nd.y + fY,
+        z: nd.z + 40.32,
+        radius: 1.6,
+        seatX: nd.x + dcx,
+        seatY: nd.y + fY + 0.48,
+        seatZ: nd.z + 40.32,
+        seatYaw: dYaw,
+        standX: nd.x + 38.45,
+        standY: nd.y + fY,
+        standZ: nd.z + 41.45
+      });
+    }
 
     // Potted Indoor Areca Palm beside East Balcony Sliding Door
     const iPot = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.16, 0.4, 10), roofTileMat);
@@ -3682,13 +4338,26 @@ export class PuneWorld {
     pilL.position.set(43.36, fY + 0.66, 47.96);
     const pilR = pilL.clone();
     pilR.position.x = 44.28;
-    // Twin Bedside Tables + Warm Glowing Lamp
+    // Twin Bedside Tables + Sculpted Interactive Bedroom Table Lamp (brass stem + fabric shade + warm amber PointLight!)
     const bsL = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.52, 0.46), woodMat);
     bsL.position.set(42.52, fY + 0.26, 48.18);
     const bsR = bsL.clone();
     bsR.position.x = 45.12;
-    const bedLampShade = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.18, 0.24, 10), this.warmLightMat);
-    bedLampShade.position.set(45.12, fY + 0.72, 48.18);
+    const brassLampMat = new THREE.MeshStandardMaterial({ color: '#c49844', roughness: 0.45, metalness: 0.4 });
+    const lampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.04, 14), brassLampMat);
+    lampBase.position.set(45.12, fY + 0.54, 48.18);
+    const lampStem = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.028, 0.24, 10), brassLampMat);
+    lampStem.position.set(45.12, fY + 0.67, 48.18);
+    const bedLampShadeMat = new THREE.MeshStandardMaterial({
+      color: '#f2e8d5',
+      emissive: new THREE.Color('#ffbd68'),
+      emissiveIntensity: 0.85,
+      roughness: 0.82
+    });
+    const bedLampShade = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.17, 0.24, 14, 1, false), bedLampShadeMat);
+    bedLampShade.position.set(45.12, fY + 0.84, 48.18);
+    const tableLampLight = new THREE.PointLight('#ffbd72', 1.4, 8.5, 1.55);
+    tableLampLight.position.set(45.12, fY + 0.88, 48.02);
     // Full-Height Teak Wardrobe (कपाट) against West Bedroom Wall (x = 41.60, lz = 45.35)
     const wardrobe = new THREE.Mesh(new THREE.BoxGeometry(0.58, 2.38, 1.85), darkWoodMat);
     wardrobe.position.set(41.60, fY + 1.19, 45.35);
@@ -3702,7 +4371,79 @@ export class PuneWorld {
     laptopLid.rotation.z = -0.18;
     const deskChair = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.46, 0.48), sofaMat);
     deskChair.position.set(44.62, fY + 0.23, 45.75);
-    g.add(bedFrame, headboard, mattress, duvet, pilL, pilR, bsL, bsR, bedLampShade, wardrobe, desk, laptopBase, laptopLid, deskChair);
+    g.add(
+      bedFrame, headboard, mattress, duvet, pilL, pilR, bsL, bsR,
+      lampBase, lampStem, bedLampShade, tableLampLight,
+      wardrobe, desk, laptopBase, laptopLid, deskChair
+    );
+
+    // Register Queen Bed (Lie Down with Q) & Study Chair (Sit with Q)!
+    this.interactables.push({
+      id: 'flat601_bed',
+      kind: 'lie_bed',
+      mode: 'lie',
+      label: 'Bedroom Bed',
+      verb: 'lie down on Bed',
+      buttonLabel: 'Lie on Bed (Q)',
+      x: nd.x + 43.35,
+      y: nd.y + fY,
+      z: nd.z + 46.95,
+      radius: 1.9,
+      seatX: nd.x + 43.82,
+      seatY: nd.y + fY + 0.68,
+      seatZ: nd.z + 46.42, // Feet North, Head South resting cleanly on pillows at 47.96!
+      seatYaw: Math.PI,
+      standX: nd.x + 42.55,
+      standY: nd.y + fY,
+      standZ: nd.z + 46.65
+    });
+    this.interactables.push({
+      id: 'flat601_study_chair',
+      kind: 'sit_chair',
+      mode: 'sit',
+      label: 'Study Chair',
+      verb: 'sit on Study Chair',
+      buttonLabel: 'Sit on Chair (Q)',
+      x: nd.x + 44.48,
+      y: nd.y + fY,
+      z: nd.z + 45.65,
+      radius: 1.35,
+      seatX: nd.x + 44.62,
+      seatY: nd.y + fY + 0.48,
+      seatZ: nd.z + 45.75,
+      seatYaw: Math.PI / 2, // Facing East toward laptop & twilight Pune window!
+      standX: nd.x + 43.7,
+      standY: nd.y + fY,
+      standZ: nd.z + 45.45
+    });
+
+    // Register Interactive Bedroom Table Lamp (toggle on/off with Q or HUD light bar!)
+    const lampInteract = {
+      id: 'flat601_table_lamp',
+      kind: 'toggle_light',
+      lightId: 'table_lamp',
+      label: 'Bedroom Table Lamp',
+      verb: 'turn off Bedroom Table Lamp',
+      buttonLabel: 'Table Lamp: Off (Q)',
+      x: nd.x + 45.12,
+      y: nd.y + fY,
+      z: nd.z + 48.12,
+      radius: 1.35
+    };
+    this.interactables.push(lampInteract);
+    const lampEntry = {
+      id: 'table_lamp',
+      label: 'Bedroom Table Lamp',
+      shortLabel: 'Lamp',
+      light: tableLampLight,
+      shadeMat: bedLampShadeMat,
+      dayIntensity: 1.0,
+      nightIntensity: 2.2,
+      isOn: true,
+      interactable: lampInteract
+    };
+    this.sahyadriFlatLights.push(lampEntry);
+    this.sahyadriLightById.table_lamp = lampEntry;
 
     // 6H. Spinning Ceiling Fans & Warm Interior PointLights in Living Room, Bedroom, Kitchen & Bathroom!
     const buildCeilingFan = (fx, fz, bladeLen = 0.78) => {
@@ -3725,20 +4466,121 @@ export class PuneWorld {
     buildCeilingFan(41.45, 41.72, 0.82);
     buildCeilingFan(43.52, 46.28, 0.72);
 
+    const switchPlateMat = new THREE.MeshStandardMaterial({ color: '#e6e8ec', roughness: 0.55, metalness: 0.05 });
     const flatLightSpecs = [
-      { pos: [41.4, fY + roomH - 0.24, 41.72], day: 1.5, night: 2.8, dist: 16 }, // Living Room
-      { pos: [43.5, fY + roomH - 0.24, 46.28], day: 1.2, night: 2.2, dist: 12 }, // Bedroom
-      { pos: [38.9, fY + roomH - 0.24, 45.14], day: 1.1, night: 2.0, dist: 10 }, // Kitchen
-      { pos: [38.9, fY + roomH - 0.24, 47.42], day: 1.1, night: 2.0, dist: 10 }, // Bathroom
-      { pos: [34.6, fY + roomH - 0.24, 44.00], day: 1.0, night: 1.9, dist: 12 }  // 6th-Floor Lift Lobby
+      {
+        id: 'living',
+        label: 'Living Room Light',
+        shortLabel: 'Living',
+        pos: [41.4, fY + roomH - 0.24, 41.72],
+        color: '#fff6e8',
+        day: 1.5,
+        night: 2.8,
+        dist: 16,
+        swPos: [fxMin + 0.1, fY + 1.28, 43.35],
+        swRotY: Math.PI / 2
+      },
+      {
+        id: 'bedroom',
+        label: 'Bedroom Light',
+        shortLabel: 'Bedroom',
+        pos: [43.5, fY + roomH - 0.24, 46.28],
+        color: '#fff5e6',
+        day: 1.2,
+        night: 2.2,
+        dist: 12,
+        swPos: [43.25, fY + 1.28, fzMid + 0.1],
+        swRotY: 0
+      },
+      {
+        id: 'kitchen',
+        label: 'Kitchen Light',
+        shortLabel: 'Kitchen',
+        pos: [38.9, fY + roomH - 0.24, 45.14],
+        color: '#fff8ef',
+        day: 1.1,
+        night: 2.0,
+        dist: 10,
+        swPos: [39.72, fY + 1.28, fzMid + 0.1],
+        swRotY: 0
+      },
+      {
+        id: 'bathroom',
+        label: 'Bathroom Light',
+        shortLabel: 'Bath',
+        pos: [38.9, fY + roomH - 0.24, 47.42],
+        color: '#f7fbff',
+        day: 1.1,
+        night: 2.0,
+        dist: 10,
+        swPos: [fxMid - 0.1, fY + 1.28, 46.46],
+        swRotY: -Math.PI / 2
+      },
+      {
+        id: 'lobby6',
+        label: 'Lobby Light',
+        shortLabel: 'Lobby',
+        pos: [34.6, fY + roomH - 0.24, 44.00],
+        color: '#ffe0ad',
+        day: 1.0,
+        night: 1.9,
+        dist: 12,
+        swPos: null
+      }
     ];
     for (const ls of flatLightSpecs) {
-      const pl = new THREE.PointLight('#ffe2b8', ls.day, ls.dist, 1.45);
+      const pl = new THREE.PointLight(ls.color, ls.day, ls.dist, 1.45);
       pl.position.set(...ls.pos);
-      const fixture = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.05, 12), this.warmLightMat);
+      const fixMat = new THREE.MeshBasicMaterial({ color: ls.color });
+      const fixture = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.05, 12), fixMat);
       fixture.position.set(ls.pos[0], fY + roomH - 0.03, ls.pos[2]);
       g.add(pl, fixture);
-      this.sahyadriFlatLights.push({ light: pl, dayIntensity: ls.day, nightIntensity: ls.night });
+
+      let ledMat = null;
+      let swInteract = null;
+      if (ls.swPos) {
+        const swGroup = new THREE.Group();
+        swGroup.position.set(...ls.swPos);
+        swGroup.rotation.y = ls.swRotY;
+        const plate = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.28, 0.03), switchPlateMat);
+        const rocker = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.11, 0.045), intWallMat);
+        rocker.position.set(0, -0.02, 0.015);
+        ledMat = new THREE.MeshBasicMaterial({ color: '#4dff9a' });
+        const led = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.024, 0.04), ledMat);
+        led.position.set(0, 0.08, 0.015);
+        swGroup.add(plate, rocker, led);
+        g.add(swGroup);
+
+        swInteract = {
+          id: `switch_${ls.id}`,
+          kind: 'toggle_light',
+          lightId: ls.id,
+          label: ls.label,
+          verb: `turn off ${ls.label}`,
+          buttonLabel: `${ls.shortLabel} Light: Off (Q)`,
+          x: nd.x + ls.swPos[0],
+          y: nd.y + fY,
+          z: nd.z + ls.swPos[2],
+          radius: 1.6
+        };
+        this.interactables.push(swInteract);
+      }
+
+      const entry = {
+        id: ls.id,
+        label: ls.label,
+        shortLabel: ls.shortLabel,
+        light: pl,
+        fixtureMat: fixMat,
+        onColor: ls.color,
+        ledMat,
+        dayIntensity: ls.day,
+        nightIntensity: ls.night,
+        isOn: true,
+        interactable: swInteract
+      };
+      this.sahyadriFlatLights.push(entry);
+      if (ls.swPos) this.sahyadriLightById[ls.id] = entry;
     }
 
     // Register interactive Wing A Lift Metadata (Ground Floor <-> 6th Floor Flat 601!)
@@ -3777,6 +4619,63 @@ export class PuneWorld {
   triggerLiftDoors(floorKey) {
     const pair = this.sahyadriLiftDoors?.[floorKey];
     if (pair) pair.timer = 2.6;
+  }
+
+  _applyFlatLightEntry(fl) {
+    const on = fl.isOn !== false;
+    fl.light.intensity = on ? (this.lastLandmarkLightsOn ? fl.nightIntensity : fl.dayIntensity) : 0;
+    if (fl.fixtureMat) {
+      fl.fixtureMat.color.set(on ? fl.onColor || '#fff6e8' : '#4a4e57');
+    }
+    if (fl.shadeMat) {
+      fl.shadeMat.emissiveIntensity = on ? 0.85 : 0.0;
+    }
+    if (fl.ledMat) {
+      fl.ledMat.color.set(on ? '#4dff9a' : '#ff5555');
+    }
+    if (fl.interactable) {
+      fl.interactable.verb = `${on ? 'turn off' : 'turn on'} ${fl.label}`;
+      fl.interactable.buttonLabel = `${fl.shortLabel}: ${on ? 'Turn Off' : 'Turn On'} (Q)`;
+    }
+  }
+
+  toggleFlatLight(lightId, forceState = null) {
+    const fl = this.sahyadriLightById?.[lightId];
+    if (!fl) return null;
+    fl.isOn = forceState !== null ? Boolean(forceState) : !fl.isOn;
+    this._applyFlatLightEntry(fl);
+    return { id: fl.id, label: fl.label, isOn: fl.isOn };
+  }
+
+  getFlatLightStates() {
+    const out = {};
+    for (const [id, fl] of Object.entries(this.sahyadriLightById || {})) {
+      out[id] = fl.isOn !== false;
+    }
+    return out;
+  }
+
+  toggleFlatMainDoor(forceState = null) {
+    const d = this.flatMainDoor;
+    if (!d) return null;
+    d.isOpen = forceState !== null ? Boolean(forceState) : !d.isOpen;
+    if (d.collider) d.collider.solidSides = !d.isOpen;
+    if (d.interactable) {
+      d.interactable.verb = d.isOpen ? 'close House Door' : 'open House Door';
+      d.interactable.buttonLabel = d.isOpen ? 'Close Door (Q)' : 'Open Door (Q)';
+    }
+    return { isOpen: d.isOpen };
+  }
+
+  toggleFlatBedroomWindow(forceState = null) {
+    const w = this.flatBedroomWindow;
+    if (!w) return null;
+    w.isOpen = forceState !== null ? Boolean(forceState) : !w.isOpen;
+    if (w.interactable) {
+      w.interactable.verb = w.isOpen ? 'close Bedroom Window' : 'open Bedroom Window';
+      w.interactable.buttonLabel = w.isOpen ? 'Close Window (Q)' : 'Open Window (Q)';
+    }
+    return { isOpen: w.isOpen };
   }
 
   getSahyadriZoneName(x, y, z) {
@@ -4257,7 +5156,7 @@ export class PuneWorld {
 
     const signTex = createSignTexture(
       'PARVATI TEMPLE',
-      'CITY HILL · PUNE · PRESS P TO PRAY',
+      'CITY HILL · PUNE · PRESS Q TO PRAY',
       '#5b2416',
       nd.marathiName || 'श्री पार्वती मंदिर · शहर दृश्य'
     );
@@ -4592,7 +5491,7 @@ export class PuneWorld {
     this.parvatiPrayerBasePos = pBase;
     g.add(this.parvatiPrayerParticles);
 
-    // Interactive Prayer Shrine Anchor (center of temple courtyard/mandap for proximity, altar coords for gaze!)
+    // Interactive Prayer Shrine Anchor (registered in unified Q interactables too!)
     this.parvatiShrine = {
       x: nd.x,
       y: nd.y + 1.35,
@@ -4605,6 +5504,19 @@ export class PuneWorld {
       name: 'Parvati Temple',
       marathiName: 'श्री पार्वती मंदिर'
     };
+    this.interactables.push({
+      id: 'parvati_temple',
+      kind: 'pray',
+      label: 'Parvati Temple (श्री पार्वती मंदिर)',
+      verb: 'pray at Parvati Temple (श्री पार्वती मंदिर)',
+      buttonLabel: 'Pray at Temple (Q)',
+      x: nd.x,
+      y: nd.y + 1.35,
+      z: nd.z - 25.0,
+      targetX: nd.x,
+      targetZ: nd.z - 32.1,
+      radius: 17.5
+    });
 
     this.root.add(g);
   }
@@ -4624,6 +5536,90 @@ export class PuneWorld {
       posAttr.needsUpdate = true;
       this.parvatiPrayerParticles.visible = true;
     }
+  }
+
+  // Build lightweight raycastable bounding hitboxes + 3D highlight indicator for all nearby Q-interactable objects!
+  _buildInteractablePickSystem() {
+    this.interactablePickMeshes = [];
+    const pickMat = new THREE.MeshBasicMaterial({ visible: false });
+    const unitBox = new THREE.BoxGeometry(1, 1, 1);
+
+    for (const it of this.interactables) {
+      let sx = 1.0, sy = 1.1, sz = 1.0, yOff = 0.58;
+      if (it.kind === 'toggle_door') {
+        sx = 1.25; sy = 2.38; sz = 1.5; yOff = 1.18;
+      } else if (it.kind === 'toggle_window') {
+        sx = 0.85; sy = 1.75; sz = 2.75; yOff = 1.7;
+      } else if (it.kind === 'lie_bed') {
+        sx = 2.15; sy = 1.05; sz = 2.35; yOff = 0.56;
+      } else if (it.kind === 'sit_couch') {
+        sx = 3.1; sy = 1.12; sz = 1.55; yOff = 0.56;
+      } else if (it.kind === 'sit_bench') {
+        sx = 2.2; sy = 1.05; sz = 1.1; yOff = 0.54;
+      } else if (it.kind === 'sit_chair') {
+        sx = 0.95; sy = 1.12; sz = 0.95; yOff = 0.56;
+      } else if (it.kind === 'toggle_light') {
+        if (it.lightId === 'table_lamp') {
+          sx = 0.62; sy = 0.78; sz = 0.62; yOff = 0.78;
+        } else {
+          sx = 0.56; sy = 0.68; sz = 0.56; yOff = 1.28;
+        }
+      } else if (it.kind === 'pray') {
+        sx = 6.2; sy = 4.6; sz = 6.2; yOff = 2.3;
+      }
+
+      const pickMesh = new THREE.Mesh(unitBox, pickMat);
+      pickMesh.position.set(it.x, it.y + yOff, it.z);
+      pickMesh.scale.set(sx, sy, sz);
+      pickMesh.userData.interactableId = it.id;
+      pickMesh.userData.interactable = it;
+      pickMesh.userData.pickSize = [sx, sy, sz, yOff];
+      it.pickMesh = pickMesh;
+      this.root.add(pickMesh);
+      this.interactablePickMeshes.push(pickMesh);
+    }
+
+    // Reusable 3D selection highlight wireframe box for hovered / mouse-selected nearby object
+    const edgesGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(1.04, 1.04, 1.04));
+    this.interactHighlightMat = new THREE.LineBasicMaterial({
+      color: '#6fffe9',
+      transparent: true,
+      opacity: 0.9
+    });
+    this.interactHighlightBox = new THREE.LineSegments(edgesGeo, this.interactHighlightMat);
+    this.interactHighlightBox.visible = false;
+    this.root.add(this.interactHighlightBox);
+  }
+
+  // Strictly raycast ONLY nearby interactable objects (distant objects cannot be selected!)
+  pickNearbyInteractable(raycaster, walkerPos) {
+    if (!walkerPos || !this.interactablePickMeshes?.length) return null;
+    const nearbyMeshes = [];
+    for (let i = 0; i < this.interactablePickMeshes.length; i++) {
+      const m = this.interactablePickMeshes[i];
+      const it = m.userData.interactable;
+      if (!it) continue;
+      if (Math.abs(walkerPos.y - it.y) > 2.6) continue;
+      const d = Math.hypot(walkerPos.x - it.x, walkerPos.z - it.z);
+      if (d <= it.radius + 1.15) nearbyMeshes.push(m);
+    }
+    if (!nearbyMeshes.length) return null;
+    const hits = raycaster.intersectObjects(nearbyMeshes, false);
+    if (!hits.length) return null;
+    return hits[0].object.userData.interactable || null;
+  }
+
+  setInteractHighlight(interactable, isLockedSelected = false) {
+    if (!this.interactHighlightBox) return;
+    if (!interactable || !interactable.pickMesh) {
+      this.interactHighlightBox.visible = false;
+      return;
+    }
+    const [sx, sy, sz, yOff] = interactable.pickMesh.userData.pickSize;
+    this.interactHighlightBox.visible = true;
+    this.interactHighlightBox.position.set(interactable.x, interactable.y + yOff, interactable.z);
+    this.interactHighlightBox.scale.set(sx, sy, sz);
+    this.interactHighlightMat.color.set(isLockedSelected ? '#ffd166' : '#6fffe9');
   }
 
   // 8. Live 3D Glowing GPS Route Ribbon floating subtly on the asphalt
@@ -4677,12 +5673,12 @@ export class PuneWorld {
     this.root.add(this.gpsLineMesh);
   }
 
-  applyTiming(timingId) {
+  applyTiming(timingId, skyEnvMap = null) {
     const cfg = TIMINGS[timingId].lights;
     // Single authoritative city light distribution function!
     const dist = getCityLightDistribution(timingId);
 
-    this.lastCityLightStats = this.buildingSystem.applyTiming(timingId);
+    this.lastCityLightStats = this.buildingSystem.applyTiming(timingId, skyEnvMap);
 
     const on = dist.streetlightsOn;
     const streetProfile =
@@ -4775,10 +5771,11 @@ export class PuneWorld {
     for (const pp of this.parkingPoolMeshes) pp.visible = on;
 
     // Landmark fairy lights, lanterns, Lonavala cottage windows & glowing cafe/restaurant glass obey city light state
+    this.lastLandmarkLightsOn = Boolean(dist.landmarkLightsOn);
     this.warmLightMat.color.set(dist.landmarkLightsOn ? '#ffd58a' : '#807a72');
     this.landmarkGlassMat.color.set(dist.landmarkLightsOn ? '#ffcf7a' : '#3a4654');
     for (const fl of this.sahyadriFlatLights) {
-      fl.light.intensity = dist.landmarkLightsOn ? fl.nightIntensity : fl.dayIntensity;
+      this._applyFlatLightEntry(fl);
     }
     this.lonavalaWindowMat.color.set(
       !dist.landmarkLightsOn
@@ -4895,9 +5892,19 @@ export class PuneWorld {
     if (this.parvatiFlagMesh) {
       this.parvatiFlagMesh.rotation.y = Math.sin(elapsed * 2.8) * 0.26;
     }
-    // Flat 601 gentle ceiling fans + Wing A sliding lift doors animation
+    // Flat 601 gentle ceiling fans, smooth hinged main door, sliding bedroom glass window & lift doors
     for (const fan of this.sahyadriCeilingFans) {
       fan.rotation.y += dt * 4.4;
+    }
+    if (this.flatMainDoor) {
+      const targetYaw = this.flatMainDoor.isOpen ? this.flatMainDoor.openYaw : this.flatMainDoor.closedYaw;
+      this.flatMainDoor.currentYaw += (targetYaw - this.flatMainDoor.currentYaw) * Math.min(1, dt * 8.5);
+      this.flatMainDoor.pivot.rotation.y = this.flatMainDoor.currentYaw;
+    }
+    if (this.flatBedroomWindow) {
+      const targetZ = this.flatBedroomWindow.isOpen ? this.flatBedroomWindow.openZ : this.flatBedroomWindow.closedZ;
+      this.flatBedroomWindow.currentZ += (targetZ - this.flatBedroomWindow.currentZ) * Math.min(1, dt * 7.5);
+      this.flatBedroomWindow.mesh.position.z = this.flatBedroomWindow.currentZ;
     }
     for (const key of ['ground', 'sixth']) {
       const pair = this.sahyadriLiftDoors?.[key];
