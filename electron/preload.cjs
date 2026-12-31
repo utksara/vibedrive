@@ -2,6 +2,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('vibeDriveDesktop', {
   isDesktop: true,
+  readStaticBin: (fileName) => ipcRenderer.invoke('vibedrive:read-static-bin', fileName),
   listLocalMusic: () => ipcRenderer.invoke('vibedrive:list-music'),
   readLocalMusicFile: (filePath) => ipcRenderer.invoke('vibedrive:read-music-file', filePath),
   pickMusicFile: () => ipcRenderer.invoke('vibedrive:pick-music-file'),

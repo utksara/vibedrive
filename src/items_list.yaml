@@ -29,6 +29,63 @@ buildings:
     pillar_spacing_m: 5.8
     pillar_size_m: 0.75
 
+wada_styles:
+  - id: vishrambaug_wada
+    name: Vishrambaug Peshwa Wada
+    marathi_name: विश्रामबाग वाडा शैली
+    image: public/wadas/vishrambaug_wada.jpg
+    wall_color: "#d48480"
+    trim_color: "#3b2318"
+    shutter_color: "#8c6d4c"
+    band_color: "#efe6dc"
+    roof_style: mangalore_red
+    has_carved_balcony: true
+    description: Rose-terracotta plaster facade with ornate dark-teak Meghadambari balcony and white crenellated parapet.
+  - id: shaniwar_wada
+    name: Shaniwar Basalt Nagarkhana Wada
+    marathi_name: शनिवार वाडा दगडी शैली
+    image: public/wadas/shaniwar_wada.jpg
+    wall_color: "#9a9484"
+    trim_color: "#3d2c20"
+    shutter_color: "#4a3e34"
+    band_color: "#6b665c"
+    roof_style: flat_parapet
+    has_carved_balcony: true
+    description: Weathered Deccan grey-ochre basalt stone masonry with upper cusped Maratha teakwood gallery.
+  - id: lal_mahal_wada
+    name: Lal Mahal Terracotta-White Wada
+    marathi_name: लाल महाल शैली
+    image: public/wadas/lal_mahal_pune.jpg
+    wall_color: "#efeae2"
+    trim_color: "#7a2c24"
+    shutter_color: "#8f623d"
+    band_color: "#8a2d24"
+    roof_style: mangalore_red
+    has_carved_balcony: true
+    description: Crisp lime-white walls with bold crimson-maroon cusped Maratha window surrounds and overhanging Mangalore tile roof.
+  - id: nana_wada
+    name: Nana Wada Heritage Brick & Stone
+    marathi_name: नाना वाडा वीट-दगड शैली
+    image: public/wadas/nana_wada.jpg
+    wall_color: "#a87e62"
+    trim_color: "#4a3122"
+    shutter_color: "#523a29"
+    band_color: "#eee5d8"
+    roof_style: slate_hip
+    has_carved_balcony: false
+    description: Exposed heritage Pune brickwork over dark basalt plinth with lime-white lotus-frieze window frames.
+  - id: peth_courtyard_wada
+    name: Classic Peth Courtyard Wada
+    marathi_name: पेठ चौक वाडा शैली
+    image: public/wadas/peshwa_courtyard_wada.jpg
+    wall_color: "#e2c39d"
+    trim_color: "#593220"
+    shutter_color: "#3b594a"
+    band_color: "#b05f46"
+    roof_style: mangalore_red
+    has_carved_balcony: true
+    description: Warm sandstone-ochre stucco with green-teal wooden louvered shutters, arched jharokha bays and Mangalore roof.
+
 car:
   gears:
     1: 20

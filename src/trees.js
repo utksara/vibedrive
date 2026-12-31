@@ -523,18 +523,78 @@ function createFoliageSprigGeometry() {
   return geo;
 }
 
-// 3. Render all real-photo simplified tree species into world.js with GPU InstancedMesh batching!
+// 3. Multi-Resolution Spatial-Cell Tree System (Tier 2 Full Branches+Leaf Sprigs, Tier 3 Crossed Proxy, Tier 4 Clump Impostor!)
+function createCrossedTreeProxyGeometry() {
+  const positions = [], normals = [], uvs = [], indices = [];
+  for (const ry of [0, Math.PI * 0.5]) {
+    const c = Math.cos(ry), s = Math.sin(ry);
+    const base = positions.length / 3;
+    for (const [lx, ly, u, v] of [[-1, -1, 0, 0], [1, -1, 1, 0], [1, 1, 1, 1], [-1, 1, 0, 1]]) {
+      positions.push(lx * c, ly, lx * s);
+      normals.push(0, 0.85, 0.52);
+      uvs.push(u, v);
+    }
+    indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.userData.shared = true;
+  return geo;
+}
+
 export class NativePuneTreeSystem {
   constructor() {
     this.speciesList = getSavedTreeCatalog();
     this.foliageMaterials = [];
     this.blossomMaterials = [];
     this.speciesCounts = {};
+    this._speciesMats = new Map();
   }
 
-  buildIntoWorld(map, root, rand) {
-    const placementsBySlug = new Map(this.speciesList.map((s) => [s.slug, []]));
+  buildIntoWorld(map, root, rand, multiRes = null) {
+    const allPlacements = [];
+    // Ensure iconic Pune Old Town flowering trees (Gulmohar red-orange & Jarul/Bougainvillea magenta-pink) are always available!
+    const extraFlowering = [
+      {
+        slug: 'gulmohar_flame',
+        commonName: 'Gulmohar (Flame Tree)',
+        scientificName: 'Delonix regia',
+        habitats: ['old_town_flower', 'courtyard', 'avenue'],
+        palette: { foliageColor: '#3a6634', secondaryFoliageColor: '#4e7c42', barkColor: '#5c4b3c', blossomColor: '#ea4924', blossomDensity: 0.92 },
+        geometry: {
+          baseHeightMeters: 9.2, trunkRatio: 0.34, trunkRadiusBottom: 0.036, canopyAspect: 1.38, branchCount: 5, aerialRoots: false,
+          crownLobes: [
+            { dx: 0, dy: 0.72, dz: 0, rx: 0.42, ry: 0.24, rz: 0.42, tone: 'primary' },
+            { dx: 0.24, dy: 0.66, dz: 0.14, rx: 0.3, ry: 0.2, rz: 0.3, tone: 'secondary' },
+            { dx: -0.24, dy: 0.66, dz: -0.14, rx: 0.3, ry: 0.2, rz: 0.3, tone: 'secondary' }
+          ]
+        }
+      },
+      {
+        slug: 'jarul_pride',
+        commonName: 'Tamhan / Pride of India',
+        scientificName: 'Lagerstroemia speciosa',
+        habitats: ['old_town_flower', 'courtyard', 'avenue'],
+        palette: { foliageColor: '#376138', secondaryFoliageColor: '#4c7b48', barkColor: '#614e3e', blossomColor: '#d94d96', blossomDensity: 0.88 },
+        geometry: {
+          baseHeightMeters: 8.6, trunkRatio: 0.36, trunkRadiusBottom: 0.034, canopyAspect: 1.18, branchCount: 4, aerialRoots: false,
+          crownLobes: [
+            { dx: 0, dy: 0.7, dz: 0, rx: 0.36, ry: 0.26, rz: 0.36, tone: 'primary' },
+            { dx: 0.18, dy: 0.64, dz: -0.16, rx: 0.26, ry: 0.22, rz: 0.26, tone: 'secondary' },
+            { dx: -0.18, dy: 0.65, dz: 0.16, rx: 0.26, ry: 0.22, rz: 0.26, tone: 'secondary' }
+          ]
+        }
+      }
+    ];
+    for (const ef of extraFlowering) {
+      if (!this.speciesList.some((s) => s.slug === ef.slug)) this.speciesList.push(ef);
+    }
+
     const bySlug = new Map(this.speciesList.map((s) => [s.slug, s]));
+    const floweringSlugs = ['gulmohar_flame', 'jarul_pride', 'bahava_golden_shower', 'bakul'].filter((sl) => bySlug.has(sl));
     const cafe1 = map.nodes.cafe_nearby;
     const cafe2 = map.nodes.cafe_opposite;
     const home = map.nodes.home;
@@ -544,16 +604,19 @@ export class NativePuneTreeSystem {
     const isInsideHomeCompound = (x, z) =>
       x > home.x - 68 && x < home.x + 68 && z > home.z + 10 && z < home.z + 120;
 
+    this.speciesCounts = {};
+    for (const sp of this.speciesList) this.speciesCounts[sp.slug] = 0;
+
     const addPlacement = (slug, x, y, z, scaleMul, yaw) => {
+      if (!bySlug.has(slug)) return;
       if (map.isInsideParkingLot && map.isInsideParkingLot(x, z, null, 3.8)) return;
       if (map.isInsideLake && map.isInsideLake(x, z, 10)) return;
-      // Keep Sahyadri tunnel bore & portal mouths cleanly clear of trees
       if (x > -2050 && x < -1850 && z < -1930 && z > -2260) return;
-      const arr = placementsBySlug.get(slug);
-      if (arr) arr.push({ x, y, z, scaleMul, yaw });
+      allPlacements.push({ slug, x, y, z, scaleMul, yaw });
+      this.speciesCounts[slug] = (this.speciesCounts[slug] || 0) + 1;
     };
 
-    // A. Landmark signature trees matching Pune's real botanical icons!
+    // A. Landmark signature trees
     if (bySlug.has('banyan')) {
       addPlacement('banyan', cafe1.x - 16, map.getHeightAt(cafe1.x - 16, cafe1.z + 18), cafe1.z + 18, 1.25, 0.4);
       addPlacement('banyan', cafe2.x - 20, map.getHeightAt(cafe2.x - 20, cafe2.z + 16), cafe2.z + 16, 1.18, 1.9);
@@ -568,18 +631,14 @@ export class NativePuneTreeSystem {
       addPlacement('bahava_golden_shower', cafe2.x + 10, map.getHeightAt(cafe2.x + 10, cafe2.z + 22), cafe2.z + 22, 1.12, 2.2);
     }
 
-    // B. Roadside avenue, Old City shade, ghat & Lonavala village trees along every road edge
+    // B. Roadside avenue, Old City shade, ghat & Lonavala village trees
     for (const edge of map.edges) {
       if (edge.style === 'tunnel') continue;
       const isGreen =
-        edge.style === 'green_lane' ||
-        edge.style === 'ghat_road' ||
-        edge.style === 'tekdi_climb' ||
-        edge.style === 'village_lane' ||
-        edge.style === 'village_highway';
+        edge.style === 'green_lane' || edge.style === 'ghat_road' ||
+        edge.style === 'tekdi_climb' || edge.style === 'village_lane' || edge.style === 'village_highway';
       const isOldCity = edge.style === 'old_city_lane';
       const step = isGreen ? 3 : isOldCity ? 5 : 4;
-
       let zone = 'avenue';
       if (edge.style === 'ghat_road' || edge.style === 'village_lane') zone = 'riparian';
       else if (edge.style === 'green_lane' || edge.style === 'village_highway' || isOldCity) zone = 'courtyard';
@@ -588,74 +647,61 @@ export class NativePuneTreeSystem {
       for (let i = 2; i < edge.samples.length - 2; i += step) {
         const s = edge.samples[i];
         for (const side of [-1, 1]) {
-          if (rand() > (isGreen ? 0.72 : isOldCity ? 0.36 : 0.42)) continue;
-          const lat = side * (edge.width * 0.5 + (isOldCity ? 3.8 + rand() * 3.0 : 5.4 + rand() * 7.2));
+          if (rand() > (isGreen ? 0.72 : isOldCity ? 0.56 : 0.42)) continue;
+          const lat = side * (edge.width * 0.5 + (isOldCity ? 2.8 + rand() * 2.4 : 5.4 + rand() * 7.2));
           const wp = s.pos.clone().addScaledVector(s.right, lat);
-          if (map.getRoadDistanceAt(wp.x, wp.z) < (isOldCity ? 8.5 : 13.5)) continue;
+          if (map.getRoadDistanceAt(wp.x, wp.z) < (isOldCity ? 2.2 : 4.2)) continue;
           if (isInsideHomeCompound(wp.x, wp.z)) continue;
-          if (
-            map.buildingColliders.some(
-              (b) => wp.x > b.minX - 4.2 && wp.x < b.maxX + 4.2 && wp.z > b.minZ - 4.2 && wp.z < b.maxZ + 4.2
-            )
-          ) {
-            continue;
-          }
-
+          if (map.buildingColliders.some((b) => wp.x > b.minX - 2.6 && wp.x < b.maxX + 2.6 && wp.z > b.minZ - 2.6 && wp.z < b.maxZ + 2.6)) continue;
           const y = map.getHeightAt(wp.x, wp.z);
-          const sideZone =
-            edge.style === 'hill_west_city_east' ? (wp.x < s.pos.x ? 'dry_hill' : 'avenue') : zone;
-          const sp = pickSpeciesForHabitat(this.speciesList, sideZone, rand);
-          const scaleMul = isOldCity ? 0.72 + rand() * 0.28 : 0.82 + rand() * 0.42;
-          addPlacement(sp.slug, wp.x, y, wp.z, scaleMul, rand() * Math.PI * 2);
+          const sideZone = edge.style === 'hill_west_city_east' ? (wp.x < s.pos.x ? 'dry_hill' : 'avenue') : zone;
+          const sp = isOldCity && floweringSlugs.length && rand() < 0.76
+            ? bySlug.get(floweringSlugs[Math.floor(rand() * floweringSlugs.length)])
+            : pickSpeciesForHabitat(this.speciesList, sideZone, rand);
+          addPlacement(sp.slug, wp.x, y, wp.z, isOldCity ? 0.68 + rand() * 0.24 : 0.82 + rand() * 0.42, rand() * Math.PI * 2);
         }
       }
     }
 
-    // C. Scattered Sahyadri hillside, Parvati Hill, Waterfall ravine, and Green Neighborhood groves
+    // B2. Dedicated Old Town & Transition Ring Flowering Trees (Gulmohar, Tamhan/Jarul, Golden Shower Bahava & Bakul!)
+    for (let i = 0; i < 420; i++) {
+      const ang = rand() * Math.PI * 2;
+      const distR = 325 + rand() * 680;
+      const x = Math.cos(ang) * distR;
+      const z = -40 + Math.sin(ang) * distR;
+      if (map.getRoadDistanceAt(x, z) < 3.0) continue;
+      if (map.isInsideParkingLot && map.isInsideParkingLot(x, z, null, 3.5)) continue;
+      if (map.buildingColliders.some((b) => x > b.minX - 2.8 && x < b.maxX + 2.8 && z > b.minZ - 2.8 && z < b.maxZ + 2.8)) continue;
+      const y = map.getHeightAt(x, z);
+      if (y > 16) continue;
+      const fSlug = floweringSlugs.length ? floweringSlugs[Math.floor(rand() * floweringSlugs.length)] : this.speciesList[0].slug;
+      addPlacement(fSlug, x, y, z, 0.72 + rand() * 0.28, rand() * Math.PI * 2);
+    }
+
+    // C. Sahyadri hillside, Parvati Hill, Waterfall ravine & Green Neighborhood groves
     for (let i = 0; i < 620; i++) {
       const x = -2100 + rand() * 4100;
       const z = -1950 + rand() * 3700;
-      if (map.getRoadDistanceAt(x, z) < 18) continue;
+      if (map.getRoadDistanceAt(x, z) < 8.5) continue;
       if (isInsideHomeCompound(x, z)) continue;
-      if (
-        map.buildingColliders.some(
-          (b) => x > b.minX - 5 && x < b.maxX + 5 && z > b.minZ - 5 && z < b.maxZ + 5
-        )
-      ) {
-        continue;
-      }
-
+      if (map.buildingColliders.some((b) => x > b.minX - 5 && x < b.maxX + 5 && z > b.minZ - 5 && z < b.maxZ + 5)) continue;
       const y = map.getHeightAt(x, z);
       const nearWaterfall = wf && Math.hypot(x - wf.x, z - wf.z) < 420;
-      const nearGreenCafe =
-        Math.hypot(x - cafe1.x, z - cafe1.z) < 280 || Math.hypot(x - cafe2.x, z - cafe2.z) < 290;
-      const onHill = y > 6.5;
-
-      if (!nearWaterfall && !nearGreenCafe && !onHill) continue;
-
-      let zone = 'dry_hill';
-      if (nearWaterfall) zone = 'riparian';
-      else if (nearGreenCafe) zone = 'courtyard';
-
+      const nearGreenCafe = Math.hypot(x - cafe1.x, z - cafe1.z) < 280 || Math.hypot(x - cafe2.x, z - cafe2.z) < 290;
+      if (!nearWaterfall && !nearGreenCafe && y <= 6.5) continue;
+      const zone = nearWaterfall ? 'riparian' : nearGreenCafe ? 'courtyard' : 'dry_hill';
       const sp = pickSpeciesForHabitat(this.speciesList, zone, rand);
-      const scaleMul = 0.78 + rand() * 0.48;
-      addPlacement(sp.slug, x, y, z, scaleMul, rand() * Math.PI * 2);
+      addPlacement(sp.slug, x, y, z, 0.78 + rand() * 0.48, rand() * Math.PI * 2);
     }
 
-    // C2. Lush Lonavala Hill-Station Valley, Lakeside & Surrounding Sahyadri Mountain Groves!
+    // C2. Lonavala Valley groves
     if (lon) {
       for (let i = 0; i < 360; i++) {
         const x = lon.x - 760 + rand() * 1480;
         const z = lon.z - 800 + rand() * 1740;
         if (map.getRoadDistanceAt(x, z) < 16) continue;
         if (map.isInsideLake && map.isInsideLake(x, z, 12)) continue;
-        if (
-          map.buildingColliders.some(
-            (b) => x > b.minX - 4.5 && x < b.maxX + 4.5 && z > b.minZ - 4.5 && z < b.maxZ + 4.5
-          )
-        ) {
-          continue;
-        }
+        if (map.buildingColliders.some((b) => x > b.minX - 4.5 && x < b.maxX + 4.5 && z > b.minZ - 4.5 && z < b.maxZ + 4.5)) continue;
         const y = map.getHeightAt(x, z);
         const nearLake = map.isInsideLake && map.isInsideLake(x, z, 85);
         const zone = nearLake ? 'riparian' : y > 44 ? 'ghat' : 'courtyard';
@@ -664,16 +710,42 @@ export class NativePuneTreeSystem {
       }
     }
 
-    // D. Build realistic branching trees with textured bark, primary+secondary limbs, and alpha-tested leaf-sprig foliage!
-    const barkTex = createBarkTexture();
-    const leafTex = createLeafClusterTexture();
-    const trunkGeo = new THREE.CylinderGeometry(0.56, 1.18, 1.0, 7);
-    const branchGeo = new THREE.CylinderGeometry(0.38, 0.86, 1.0, 5);
-    const twigGeo = new THREE.CylinderGeometry(0.24, 0.65, 1.0, 4);
-    const rootGeo = new THREE.CylinderGeometry(0.26, 0.42, 1.0, 5);
-    const sprigGeo = createFoliageSprigGeometry();
-    const blossomGeo = new THREE.ConeGeometry(0.52, 1.45, 6);
-    blossomGeo.rotateX(Math.PI);
+    // Shared immortal textures, geometries & per-species materials (reused across all dynamically streamed cells!)
+    const barkTex = createBarkTexture(); barkTex.userData.shared = true;
+    const leafTex = createLeafClusterTexture(); leafTex.userData.shared = true;
+    const trunkGeo = new THREE.CylinderGeometry(0.56, 1.18, 1.0, 7); trunkGeo.userData.shared = true;
+    const branchGeo = new THREE.CylinderGeometry(0.38, 0.86, 1.0, 5); branchGeo.userData.shared = true;
+    const twigGeo = new THREE.CylinderGeometry(0.24, 0.65, 1.0, 4); twigGeo.userData.shared = true;
+    const rootGeo = new THREE.CylinderGeometry(0.26, 0.42, 1.0, 5); rootGeo.userData.shared = true;
+    const sprigGeo = createFoliageSprigGeometry(); sprigGeo.userData.shared = true;
+    const t3CrossGeo = createCrossedTreeProxyGeometry();
+    const t4ClumpGeo = new THREE.OctahedronGeometry(1.0, 0); t4ClumpGeo.userData.shared = true;
+    const blossomGeo = new THREE.IcosahedronGeometry(0.62, 1); blossomGeo.scale(1.18, 0.76, 1.18); blossomGeo.userData.shared = true;
+
+    this.foliageMaterials = [];
+    this.blossomMaterials = [];
+    const t4ImpostorMat = new THREE.MeshStandardMaterial({ color: '#395e3a', roughness: 0.94, metalness: 0.0 });
+    t4ImpostorMat.userData = { shared: true, baseColor: new THREE.Color('#395e3a') };
+    this.foliageMaterials.push(t4ImpostorMat);
+
+    for (const sp of this.speciesList) {
+      const pal = sp.palette;
+      const barkMat = new THREE.MeshStandardMaterial({ map: barkTex, color: pal.barkColor || '#5c4838', roughness: 0.94, metalness: 0.0 });
+      barkMat.userData.shared = true;
+      const primaryMat = new THREE.MeshStandardMaterial({ map: leafTex, color: pal.foliageColor || '#39623a', alphaTest: 0.44, side: THREE.DoubleSide, roughness: 0.86, metalness: 0.0 });
+      primaryMat.userData = { shared: true, baseColor: new THREE.Color(pal.foliageColor || '#39623a') };
+      const secondaryMat = new THREE.MeshStandardMaterial({ map: leafTex, color: pal.secondaryFoliageColor || '#53824f', alphaTest: 0.44, side: THREE.DoubleSide, roughness: 0.84, metalness: 0.0 });
+      secondaryMat.userData = { shared: true, baseColor: new THREE.Color(pal.secondaryFoliageColor || '#53824f') };
+      this.foliageMaterials.push(primaryMat, secondaryMat);
+
+      let blossomMat = null;
+      if (pal.blossomColor && pal.blossomDensity > 0.1) {
+        blossomMat = new THREE.MeshStandardMaterial({ color: pal.blossomColor, emissive: new THREE.Color(pal.blossomColor), emissiveIntensity: 0.14, roughness: 0.72 });
+        blossomMat.userData = { shared: true, baseColor: new THREE.Color(pal.blossomColor) };
+        this.blossomMaterials.push(blossomMat);
+      }
+      this._speciesMats.set(sp.slug, { sp, barkMat, primaryMat, secondaryMat, blossomMat });
+    }
 
     const dummy = new THREE.Object3D();
     const upAxis = new THREE.Vector3(0, 1, 0);
@@ -681,232 +753,218 @@ export class NativePuneTreeSystem {
     const subDir = new THREE.Vector3();
     const quat = new THREE.Quaternion();
 
-    this.foliageMaterials = [];
-    this.blossomMaterials = [];
-    this.speciesCounts = {};
-
-    for (const sp of this.speciesList) {
-      const list = placementsBySlug.get(sp.slug) || [];
-      this.speciesCounts[sp.slug] = list.length;
-      if (!list.length) continue;
-
-      const geoSpec = sp.geometry;
-      const pal = sp.palette;
-      const baseH = geoSpec.baseHeightMeters || 10.0;
-      const trunkRatio = geoSpec.trunkRatio || 0.34;
-      const rBot = geoSpec.trunkRadiusBottom || 0.036;
-      const branchCount = Math.max(3, Math.min(5, geoSpec.branchCount || 4));
-      const lobes = geoSpec.crownLobes || [];
-
-      const barkMat = new THREE.MeshStandardMaterial({
-        map: barkTex,
-        color: pal.barkColor || '#5c4838',
-        roughness: 0.94,
-        metalness: 0.0
-      });
-      const primaryFoliageMat = new THREE.MeshStandardMaterial({
-        map: leafTex,
-        color: pal.foliageColor || '#39623a',
-        alphaTest: 0.44,
-        side: THREE.DoubleSide,
-        roughness: 0.86,
-        metalness: 0.0
-      });
-      const secondaryFoliageMat = new THREE.MeshStandardMaterial({
-        map: leafTex,
-        color: pal.secondaryFoliageColor || '#53824f',
-        alphaTest: 0.44,
-        side: THREE.DoubleSide,
-        roughness: 0.84,
-        metalness: 0.0
-      });
-      primaryFoliageMat.userData.baseColor = new THREE.Color(pal.foliageColor || '#39623a');
-      secondaryFoliageMat.userData.baseColor = new THREE.Color(pal.secondaryFoliageColor || '#53824f');
-      this.foliageMaterials.push(primaryFoliageMat, secondaryFoliageMat);
-
-      // 1. Flared textured bark main trunks
-      const trunkInst = new THREE.InstancedMesh(trunkGeo, barkMat, list.length);
-      list.forEach((p, idx) => {
-        const H = baseH * p.scaleMul;
-        const trunkH = H * (trunkRatio + 0.12);
-        const radius = H * rBot;
-        dummy.position.set(p.x, p.y + trunkH * 0.45, p.z);
-        dummy.rotation.set(0, p.yaw, 0);
-        dummy.scale.set(radius, trunkH, radius);
-        dummy.updateMatrix();
-        trunkInst.setMatrixAt(idx, dummy.matrix);
-      });
-      trunkInst.instanceMatrix.needsUpdate = true;
-      root.add(trunkInst);
-
-      // 2. Primary spreading boughs + forked secondary sub-branches reaching cleanly into leaf clusters!
-      const branchInst = new THREE.InstancedMesh(branchGeo, barkMat, list.length * branchCount);
-      const twigInst = new THREE.InstancedMesh(twigGeo, barkMat, list.length * branchCount * 2);
-      const branchTipSprigs = [];
-      let bIdx = 0;
-      let tIdx = 0;
-
-      for (const p of list) {
-        const H = baseH * p.scaleMul;
-        const forkY = p.y + H * (trunkRatio + 0.02);
-        const bLen = H * 0.28;
-        const bRad = H * rBot * 0.48;
-
-        for (let k = 0; k < branchCount; k++) {
-          const ang = p.yaw + (k / branchCount) * Math.PI * 2 + (k % 2 ? 0.14 : -0.1);
-          const tilt = geoSpec.aerialRoots ? 0.92 : 0.64 + (k % 2) * 0.1;
-          dirVec.set(Math.cos(ang) * Math.sin(tilt), Math.cos(tilt), Math.sin(ang) * Math.sin(tilt)).normalize();
-          quat.setFromUnitVectors(upAxis, dirVec);
-          dummy.position.set(
-            p.x + dirVec.x * bLen * 0.5,
-            forkY + dirVec.y * bLen * 0.5,
-            p.z + dirVec.z * bLen * 0.5
-          );
-          dummy.quaternion.copy(quat);
-          dummy.scale.set(bRad, bLen, bRad);
-          dummy.updateMatrix();
-          branchInst.setMatrixAt(bIdx++, dummy.matrix);
-
-          const tipX = p.x + dirVec.x * bLen * 0.92;
-          const tipY = forkY + dirVec.y * bLen * 0.92;
-          const tipZ = p.z + dirVec.z * bLen * 0.92;
-
-          // 2 forked secondary sub-branches per primary limb!
-          for (const forkSign of [-1, 1]) {
-            const sAng = ang + forkSign * 0.52;
-            const sTilt = Math.max(0.28, tilt + forkSign * 0.22);
-            const sLen = bLen * 0.66;
-            subDir.set(Math.cos(sAng) * Math.sin(sTilt), Math.cos(sTilt), Math.sin(sAng) * Math.sin(sTilt)).normalize();
-            quat.setFromUnitVectors(upAxis, subDir);
-            dummy.position.set(
-              tipX + subDir.x * sLen * 0.5,
-              tipY + subDir.y * sLen * 0.5,
-              tipZ + subDir.z * sLen * 0.5
-            );
-            dummy.quaternion.copy(quat);
-            dummy.scale.set(bRad * 0.56, sLen, bRad * 0.56);
-            dummy.updateMatrix();
-            twigInst.setMatrixAt(tIdx++, dummy.matrix);
-
-            branchTipSprigs.push({
-              x: tipX + subDir.x * sLen * 0.95,
-              y: tipY + subDir.y * sLen * 0.95,
-              z: tipZ + subDir.z * sLen * 0.95,
-              r: H * (0.17 + (k % 2) * 0.03),
-              rotY: sAng,
-              tiltZ: forkSign * 0.16,
-              secondary: forkSign > 0
-            });
-          }
-        }
-      }
-      branchInst.instanceMatrix.needsUpdate = true;
-      twigInst.instanceMatrix.needsUpdate = true;
-      root.add(branchInst, twigInst);
-
-      // 3. Banyan hanging aerial prop roots reaching down to the ground
-      if (geoSpec.aerialRoots) {
-        const rootsPerTree = 5;
-        const rootInst = new THREE.InstancedMesh(rootGeo, barkMat, list.length * rootsPerTree);
-        let rIdx = 0;
-        for (const p of list) {
-          const H = baseH * p.scaleMul;
-          const dropH = H * (trunkRatio + 0.16);
-          const ringR = H * (geoSpec.canopyAspect * 0.22);
-          for (let k = 0; k < rootsPerTree; k++) {
-            const ang = p.yaw + (k / rootsPerTree) * Math.PI * 2 + 0.4;
-            dummy.position.set(p.x + Math.cos(ang) * ringR, p.y + dropH * 0.5, p.z + Math.sin(ang) * ringR);
-            dummy.rotation.set(0, ang, (k % 2 ? 1 : -1) * 0.05);
-            dummy.scale.set(H * 0.015, dropH, H * 0.015);
-            dummy.updateMatrix();
-            rootInst.setMatrixAt(rIdx++, dummy.matrix);
-          }
-        }
-        rootInst.instanceMatrix.needsUpdate = true;
-        root.add(rootInst);
-      }
-
-      // 4. Layered realistic alpha-cutout Leaf-Sprig Foliage Clusters (at branch tips + crown lobes!)
-      const primarySprigs = [];
-      const secondarySprigs = [];
-
-      for (const bs of branchTipSprigs) {
-        (bs.secondary ? secondarySprigs : primarySprigs).push({
-          x: bs.x, y: bs.y, z: bs.z,
-          sx: bs.r * 1.12, sy: bs.r * 0.92, sz: bs.r * 1.12,
-          rx: bs.tiltZ, ry: bs.rotY, rz: -bs.tiltZ * 0.7
-        });
-      }
-      for (const p of list) {
-        const H = baseH * p.scaleMul;
-        const cosY = Math.cos(p.yaw);
-        const sinY = Math.sin(p.yaw);
-        for (let j = 0; j < lobes.length; j++) {
-          const l = lobes[j];
-          const rxOff = (l.dx * cosY - l.dz * sinY) * H;
-          const rzOff = (l.dx * sinY + l.dz * cosY) * H;
-          const targetArr = l.tone === 'secondary' ? secondarySprigs : primarySprigs;
-          targetArr.push({
-            x: p.x + rxOff,
-            y: p.y + l.dy * H,
-            z: p.z + rzOff,
-            sx: l.rx * H * 0.96,
-            sy: l.ry * H * 0.92,
-            sz: l.rz * H * 0.96,
-            rx: ((j % 3) - 1) * 0.14,
-            ry: p.yaw + j * 1.15,
-            rz: (((j + 1) % 3) - 1) * 0.12
-          });
-        }
-      }
-
-      const mountSprigBatch = (arr, mat) => {
-        if (!arr.length) return;
-        const inst = new THREE.InstancedMesh(sprigGeo, mat, arr.length);
-        for (let i = 0; i < arr.length; i++) {
-          const s = arr[i];
-          dummy.position.set(s.x, s.y, s.z);
-          dummy.rotation.set(s.rx, s.ry, s.rz);
-          dummy.scale.set(s.sx, s.sy, s.sz);
+    // Build Tier 2 (Full branching + leaf sprigs), Tier 3 (Crossed proxy), or Tier 4 (Clump impostor) for any cell!
+    const buildTreeCellTier = (cellTrees, tier) => {
+      const group = new THREE.Group();
+      if (tier === 4) {
+        // TIER 4 (520–1,450 m): Single 8-tri canopy clump per tree in ONE draw call!
+        const inst = new THREE.InstancedMesh(t4ClumpGeo, t4ImpostorMat, cellTrees.length);
+        for (let i = 0; i < cellTrees.length; i++) {
+          const p = cellTrees[i];
+          const sp = bySlug.get(p.slug);
+          const H = (sp?.geometry?.baseHeightMeters || 10.0) * p.scaleMul;
+          const r = H * 0.34;
+          dummy.position.set(p.x, p.y + H * 0.62, p.z);
+          dummy.rotation.set(0, p.yaw, 0);
+          dummy.scale.set(r * 1.15, r * 0.9, r * 1.15);
           dummy.updateMatrix();
           inst.setMatrixAt(i, dummy.matrix);
         }
         inst.instanceMatrix.needsUpdate = true;
-        root.add(inst);
-      };
-      mountSprigBatch(primarySprigs, primaryFoliageMat);
-      mountSprigBatch(secondarySprigs, secondaryFoliageMat);
+        group.add(inst);
+        return group;
+      }
 
-      // 5. Golden-yellow cascading flower clusters (Bahava / Cassia fistula)
-      if (pal.blossomColor && pal.blossomDensity > 0.1) {
-        const clustersPerTree = 5;
-        const blossomMat = new THREE.MeshStandardMaterial({
-          color: pal.blossomColor,
-          emissive: new THREE.Color(pal.blossomColor),
-          emissiveIntensity: 0.14,
-          roughness: 0.72
+      // Group cell trees by species
+      const bySp = new Map();
+      for (const p of cellTrees) {
+        if (!bySp.has(p.slug)) bySp.set(p.slug, []);
+        bySp.get(p.slug).push(p);
+      }
+
+      for (const [slug, list] of bySp.entries()) {
+        const mats = this._speciesMats.get(slug);
+        if (!mats || !list.length) continue;
+        const { sp, barkMat, primaryMat, secondaryMat, blossomMat } = mats;
+        const geoSpec = sp.geometry;
+        const baseH = geoSpec.baseHeightMeters || 10.0;
+        const trunkRatio = geoSpec.trunkRatio || 0.34;
+        const rBot = geoSpec.trunkRadiusBottom || 0.036;
+
+        // Trunks present in both Tier 2 and Tier 3
+        const trunkInst = new THREE.InstancedMesh(trunkGeo, barkMat, list.length);
+        list.forEach((p, idx) => {
+          const H = baseH * p.scaleMul;
+          const trunkH = H * (trunkRatio + 0.12);
+          const radius = H * rBot;
+          dummy.position.set(p.x, p.y + trunkH * 0.45, p.z);
+          dummy.rotation.set(0, p.yaw, 0);
+          dummy.scale.set(radius, trunkH, radius);
+          dummy.updateMatrix();
+          trunkInst.setMatrixAt(idx, dummy.matrix);
         });
-        blossomMat.userData.baseColor = new THREE.Color(pal.blossomColor);
-        this.blossomMaterials.push(blossomMat);
+        trunkInst.instanceMatrix.needsUpdate = true;
+        group.add(trunkInst);
 
-        const blInst = new THREE.InstancedMesh(blossomGeo, blossomMat, list.length * clustersPerTree);
-        let fIdx = 0;
+        if (tier === 3) {
+          // TIER 3 (125–520 m): Lightweight 2-card crossed leaf canopy proxy (4 triangles/tree — zero secondary twigs/lobes!)
+          const crownInst = new THREE.InstancedMesh(t3CrossGeo, primaryMat, list.length);
+          list.forEach((p, idx) => {
+            const H = baseH * p.scaleMul;
+            const r = H * Math.max(0.32, (geoSpec.canopyAspect || 1.05) * 0.36);
+            dummy.position.set(p.x, p.y + H * (trunkRatio + 0.32), p.z);
+            dummy.rotation.set(0, p.yaw, 0);
+            dummy.scale.set(r, H * 0.34, r);
+            dummy.updateMatrix();
+            crownInst.setMatrixAt(idx, dummy.matrix);
+          });
+          crownInst.instanceMatrix.needsUpdate = true;
+          group.add(crownInst);
+          continue;
+        }
+
+        // TIER 2 (<= 125 m): Full realistic branching skeleton (primary boughs + forked twigs + aerial roots + leaf sprigs!)
+        const branchCount = Math.max(3, Math.min(5, geoSpec.branchCount || 4));
+        const lobes = geoSpec.crownLobes || [];
+        const branchInst = new THREE.InstancedMesh(branchGeo, barkMat, list.length * branchCount);
+        const twigInst = new THREE.InstancedMesh(twigGeo, barkMat, list.length * branchCount * 2);
+        const primarySprigs = [], secondarySprigs = [];
+        let bIdx = 0, tIdx = 0;
+
         for (const p of list) {
           const H = baseH * p.scaleMul;
-          const spreadR = H * Math.min(0.46, (geoSpec.canopyAspect || 1.1) * 0.28);
-          for (let k = 0; k < clustersPerTree; k++) {
-            const ang = p.yaw + (k / clustersPerTree) * Math.PI * 2 + 0.2;
-            const yPos = p.y + H * (trunkRatio + 0.16 + (k % 2) * 0.14);
-            dummy.position.set(p.x + Math.cos(ang) * spreadR, yPos, p.z + Math.sin(ang) * spreadR);
-            dummy.rotation.set(0.08 * Math.cos(ang), ang, 0.08 * Math.sin(ang));
-            const s = H * 0.15;
-            dummy.scale.set(s * 1.05, s * 1.45, s * 1.05);
+          const forkY = p.y + H * (trunkRatio + 0.02);
+          const bLen = H * 0.28, bRad = H * rBot * 0.48;
+          for (let k = 0; k < branchCount; k++) {
+            const ang = p.yaw + (k / branchCount) * Math.PI * 2 + (k % 2 ? 0.14 : -0.1);
+            const tilt = geoSpec.aerialRoots ? 0.92 : 0.64 + (k % 2) * 0.1;
+            dirVec.set(Math.cos(ang) * Math.sin(tilt), Math.cos(tilt), Math.sin(ang) * Math.sin(tilt)).normalize();
+            quat.setFromUnitVectors(upAxis, dirVec);
+            dummy.position.set(p.x + dirVec.x * bLen * 0.5, forkY + dirVec.y * bLen * 0.5, p.z + dirVec.z * bLen * 0.5);
+            dummy.quaternion.copy(quat);
+            dummy.scale.set(bRad, bLen, bRad);
             dummy.updateMatrix();
-            blInst.setMatrixAt(fIdx++, dummy.matrix);
+            branchInst.setMatrixAt(bIdx++, dummy.matrix);
+
+            const tipX = p.x + dirVec.x * bLen * 0.92, tipY = forkY + dirVec.y * bLen * 0.92, tipZ = p.z + dirVec.z * bLen * 0.92;
+            for (const forkSign of [-1, 1]) {
+              const sAng = ang + forkSign * 0.52, sTilt = Math.max(0.28, tilt + forkSign * 0.22), sLen = bLen * 0.66;
+              subDir.set(Math.cos(sAng) * Math.sin(sTilt), Math.cos(sTilt), Math.sin(sAng) * Math.sin(sTilt)).normalize();
+              quat.setFromUnitVectors(upAxis, subDir);
+              dummy.position.set(tipX + subDir.x * sLen * 0.5, tipY + subDir.y * sLen * 0.5, tipZ + subDir.z * sLen * 0.5);
+              dummy.quaternion.copy(quat);
+              dummy.scale.set(bRad * 0.56, sLen, bRad * 0.56);
+              dummy.updateMatrix();
+              twigInst.setMatrixAt(tIdx++, dummy.matrix);
+
+              const r = H * (0.17 + (k % 2) * 0.03);
+              (forkSign > 0 ? secondarySprigs : primarySprigs).push({
+                x: tipX + subDir.x * sLen * 0.95, y: tipY + subDir.y * sLen * 0.95, z: tipZ + subDir.z * sLen * 0.95,
+                sx: r * 1.12, sy: r * 0.92, sz: r * 1.12, rx: forkSign * 0.16, ry: sAng, rz: -forkSign * 0.11
+              });
+            }
+          }
+          const cosY = Math.cos(p.yaw), sinY = Math.sin(p.yaw);
+          for (let j = 0; j < lobes.length; j++) {
+            const l = lobes[j];
+            (l.tone === 'secondary' ? secondarySprigs : primarySprigs).push({
+              x: p.x + (l.dx * cosY - l.dz * sinY) * H, y: p.y + l.dy * H, z: p.z + (l.dx * sinY + l.dz * cosY) * H,
+              sx: l.rx * H * 0.96, sy: l.ry * H * 0.92, sz: l.rz * H * 0.96,
+              rx: ((j % 3) - 1) * 0.14, ry: p.yaw + j * 1.15, rz: (((j + 1) % 3) - 1) * 0.12
+            });
           }
         }
-        blInst.instanceMatrix.needsUpdate = true;
-        root.add(blInst);
+        branchInst.instanceMatrix.needsUpdate = true;
+        twigInst.instanceMatrix.needsUpdate = true;
+        group.add(branchInst, twigInst);
+
+        if (geoSpec.aerialRoots) {
+          const rootInst = new THREE.InstancedMesh(rootGeo, barkMat, list.length * 5);
+          let rIdx = 0;
+          for (const p of list) {
+            const H = baseH * p.scaleMul, dropH = H * (trunkRatio + 0.16), ringR = H * (geoSpec.canopyAspect * 0.22);
+            for (let k = 0; k < 5; k++) {
+              const ang = p.yaw + (k / 5) * Math.PI * 2 + 0.4;
+              dummy.position.set(p.x + Math.cos(ang) * ringR, p.y + dropH * 0.5, p.z + Math.sin(ang) * ringR);
+              dummy.rotation.set(0, ang, (k % 2 ? 1 : -1) * 0.05);
+              dummy.scale.set(H * 0.015, dropH, H * 0.015);
+              dummy.updateMatrix();
+              rootInst.setMatrixAt(rIdx++, dummy.matrix);
+            }
+          }
+          rootInst.instanceMatrix.needsUpdate = true;
+          group.add(rootInst);
+        }
+
+        const mountSprigs = (arr, mat) => {
+          if (!arr.length) return;
+          const inst = new THREE.InstancedMesh(sprigGeo, mat, arr.length);
+          for (let i = 0; i < arr.length; i++) {
+            const s = arr[i];
+            dummy.position.set(s.x, s.y, s.z);
+            dummy.rotation.set(s.rx, s.ry, s.rz);
+            dummy.scale.set(s.sx, s.sy, s.sz);
+            dummy.updateMatrix();
+            inst.setMatrixAt(i, dummy.matrix);
+          }
+          inst.instanceMatrix.needsUpdate = true;
+          group.add(inst);
+        };
+        mountSprigs(primarySprigs, primaryMat);
+        mountSprigs(secondarySprigs, secondaryMat);
+
+        if (blossomMat) {
+          const blInst = new THREE.InstancedMesh(blossomGeo, blossomMat, list.length * 7);
+          let fIdx = 0;
+          for (const p of list) {
+            const H = baseH * p.scaleMul, spreadR = H * Math.min(0.42, (geoSpec.canopyAspect || 1.1) * 0.24);
+            for (let k = 0; k < 7; k++) {
+              const ang = p.yaw + (k / 7) * Math.PI * 2 + 0.35;
+              const radial = k === 0 ? 0.15 : 0.65 + (k % 2) * 0.35;
+              const hFrac = k === 0 ? 0.86 : (trunkRatio + 0.30 + (k % 3) * 0.10);
+              dummy.position.set(p.x + Math.cos(ang) * spreadR * radial, p.y + H * hFrac, p.z + Math.sin(ang) * spreadR * radial);
+              dummy.rotation.set(0.15 * Math.cos(ang), ang, 0.15 * Math.sin(ang));
+              const s = H * (k === 0 ? 0.14 : 0.115);
+              dummy.scale.set(s, s, s);
+              dummy.updateMatrix();
+              blInst.setMatrixAt(fIdx++, dummy.matrix);
+            }
+          }
+          blInst.instanceMatrix.needsUpdate = true;
+          group.add(blInst);
+        }
+      }
+      return group;
+    };
+
+    // Partition trees into 250m x 250m spatial cells registered as Multi-Resolution Loadables!
+    const CELL_SIZE = 250;
+    const cellMap = new Map();
+    for (const p of allPlacements) {
+      const cx = Math.floor(p.x / CELL_SIZE), cz = Math.floor(p.z / CELL_SIZE);
+      const key = `${cx}_${cz}`;
+      if (!cellMap.has(key)) cellMap.set(key, { key, cx, cz, list: [] });
+      cellMap.get(key).list.push(p);
+    }
+
+    for (const cell of cellMap.values()) {
+      if (multiRes) {
+        multiRes.register({
+          id: `tree_cell_${cell.key}`,
+          kind: 'tree_cell',
+          x: (cell.cx + 0.5) * CELL_SIZE,
+          y: 0,
+          z: (cell.cz + 0.5) * CELL_SIZE,
+          radius: CELL_SIZE * 0.72,
+          hasInteraction: false,
+          t2Radius: 125,
+          t3Radius: 480,
+          t4Radius: 1450,
+          parentGroup: root,
+          onLoadData: (tier) => buildTreeCellTier(cell.list, tier)
+        });
+      } else {
+        root.add(buildTreeCellTier(cell.list, 2));
       }
     }
   }

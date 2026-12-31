@@ -19,6 +19,9 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 const YAML_PATH = path.join(ROOT, 'src', 'items_list.yaml');
 const OUT_PATH = path.join(ROOT, 'src', 'static_world_compiled.json');
+const STATIC_BIN_DIR = path.join(ROOT, 'public', 'static');
+const HEIGHTFIELD_BIN_PATH = path.join(STATIC_BIN_DIR, 'heightfield.bin');
+const TERRAIN_BIN_PATH = path.join(STATIC_BIN_DIR, 'terrain_scatter.bin');
 
 function mulberry32(seed) {
   let a = seed >>> 0;
@@ -149,21 +152,28 @@ export const MAP_NODES = {
     color: '#63d2b4'
   },
 
-  // === OLD CITY (PETH) NARROW CAR-FREE STREET JUNCTIONS (City Buses & Walkers Only!) ===
-  oc_s: { id: 'oc_s', x: 0, y: 0, z: 560, isOldCity: true, name: 'Swargate Peth Gate', marathiName: 'स्वारगेट पेठ द्वार' },
-  oc_sw: { id: 'oc_sw', x: -620, y: 0, z: 480, isOldCity: true, name: 'Sadashiv Peth', marathiName: 'सदाशिव पेठ' },
-  oc_w: { id: 'oc_w', x: -720, y: 0, z: -40, isOldCity: true, name: 'Narayan Peth', marathiName: 'नारायण पेठ' },
-  oc_nw: { id: 'oc_nw', x: -580, y: 0, z: -560, isOldCity: true, name: 'Shaniwar Wada', marathiName: 'शनिवार वाडा' },
-  oc_n: { id: 'oc_n', x: 0, y: 0, z: -640, isOldCity: true, name: 'Kasba Peth', marathiName: 'कसबा पेठ' },
-  oc_ne: { id: 'oc_ne', x: 620, y: 0, z: -560, isOldCity: true, name: 'Somwar Peth', marathiName: 'सोमवार पेठ' },
-  oc_e: { id: 'oc_e', x: 760, y: 0, z: -40, isOldCity: true, name: 'Laxmi Road', marathiName: 'लक्ष्मी रोड' },
-  oc_se: { id: 'oc_se', x: 640, y: 0, z: 480, isOldCity: true, name: 'Shukrawar Peth', marathiName: 'शुक्रवार पेठ' },
+  // === OLD TOWN CORE (COMPACT HALF-RADIUS PETH NARROW CAR-FREE STREETS — City Buses & Walkers Only!) ===
+  oc_s: { id: 'oc_s', x: 0, y: 0, z: 420, isOldCity: true, name: 'Swargate Peth Gate', marathiName: 'स्वारगेट पेठ द्वार' },
+  oc_sw: { id: 'oc_sw', x: -380, y: 0, z: 320, isOldCity: true, name: 'Sadashiv Peth', marathiName: 'सदाशिव पेठ' },
+  oc_w: { id: 'oc_w', x: -460, y: 0, z: -40, isOldCity: true, name: 'Narayan Peth', marathiName: 'नारायण पेठ' },
+  oc_nw: { id: 'oc_nw', x: -370, y: 0, z: -410, isOldCity: true, name: 'Shaniwar Wada', marathiName: 'शनिवार वाडा' },
+  oc_n: { id: 'oc_n', x: 0, y: 0, z: -490, isOldCity: true, name: 'Kasba Peth', marathiName: 'कसबा पेठ' },
+  oc_ne: { id: 'oc_ne', x: 390, y: 0, z: -410, isOldCity: true, name: 'Somwar Peth', marathiName: 'सोमवार पेठ' },
+  oc_e: { id: 'oc_e', x: 480, y: 0, z: -40, isOldCity: true, name: 'Laxmi Road', marathiName: 'लक्ष्मी रोड' },
+  oc_se: { id: 'oc_se', x: 400, y: 0, z: 320, isOldCity: true, name: 'Shukrawar Peth', marathiName: 'शुक्रवार पेठ' },
+
+  // === OLD-NEW TRANSITION ZONE CARDINAL GATEWAYS (Private Cars Allowed + Dedicated Entry Parking Lots!) ===
+  tr_s: { id: 'tr_s', x: 0, y: 0, z: 740, isTransition: true, name: 'Tilak Road Transition Gate', marathiName: 'टिळक रोड पेठ प्रवेश' },
+  tr_n: { id: 'tr_n', x: 0, y: 0, z: -830, isTransition: true, name: 'Kasba North Transition Gate', marathiName: 'कसबा उत्तर प्रवेश' },
+  tr_w: { id: 'tr_w', x: -820, y: 0, z: -120, isTransition: true, name: 'Deccan West Transition Gate', marathiName: 'डेक्कन पश्चिम प्रवेश' },
+  tr_e: { id: 'tr_e', x: 860, y: 0, z: -80, isTransition: true, name: 'Camp East Transition Gate', marathiName: 'कॅम्प पूर्व प्रवेश' },
 
   // === PARVATI HILL (CENTER HILL) ACCESS JUNCTIONS (Private Cars Allowed to Hill!) ===
   j_tekdi_west: { id: 'j_tekdi_west', x: -230, y: 18, z: 80, name: 'Parvati West Foothill', marathiName: 'पर्वती पश्चिम पायथा' },
   j_tekdi_east: { id: 'j_tekdi_east', x: 230, y: 16, z: -120, name: 'Parvati East Overlook', marathiName: 'पर्वती पूर्व मार्ग' },
 
   // === OUTER MODERN PUNE RING JUNCTIONS & HERITAGE ROUNDABOUTS ===
+  deccan_cyber_hub: { id: 'deccan_cyber_hub', x: 0, y: 0, z: 1405, name: 'Deccan Cyber Park', marathiName: 'डेक्कन सायबर पार्क' },
   j_south: { id: 'j_south', x: 0, y: 0, z: 1080, name: 'Shivaji Chowk South', marathiName: 'शिवाजी चौक दक्षिण' },
   j_south_w: { id: 'j_south_w', x: -620, y: 0, z: 1060, name: 'Sinhagad Road', marathiName: 'सिंहगड रोड' },
   j_south_e: { id: 'j_south_e', x: 640, y: 0, z: 1080, name: 'Bibwewadi Square', marathiName: 'बिबवेवाडी चौक' },
@@ -209,7 +219,8 @@ export const MAP_NODES = {
 
 export const MAP_EDGES = [
   // === HOME & SOUTH RING CONNECTIONS ===
-  { id: 'e_home_south', from: 'home', to: 'j_south', style: 'pune_corridor', width: 18, median: true },
+  { id: 'e_home_dch', name: 'Sahyadri Society Boulevard', from: 'home', to: 'deccan_cyber_hub', style: 'pune_corridor', width: 18, median: true },
+  { id: 'e_dch_south', name: 'Deccan Cyber Park Road', from: 'deccan_cyber_hub', to: 'j_south', style: 'pune_corridor', width: 18, median: true },
   { id: 'e_home_se_a', from: 'home', to: 'j_home_se', style: 'green_lane', width: 15, median: false },
   { id: 'e_home_se_b', from: 'j_home_se', to: 'j_se', style: 'green_lane', width: 15, median: false },
   { id: 'e_home_sw_a', from: 'home', to: 'j_home_sw', style: 'pune_corridor', width: 16, median: true },
@@ -242,30 +253,36 @@ export const MAP_EDGES = [
   { id: 'e_en_cafe2', from: 'j_east_north', to: 'cafe_opposite', style: 'green_lane', width: 16, median: false },
 
   // === PARVATI HILL (CENTER HILL) DEDICATED CAR-ALLOWED ACCESS ===
-  { id: 'e_south_ocs', from: 'j_south', to: 'oc_s', style: 'pune_corridor', width: 16, median: true, allowPrivateCars: true },
-  { id: 'e_ocs_tw', from: 'oc_s', to: 'j_tekdi_west', style: 'tekdi_climb', width: 14, median: false, allowPrivateCars: true },
-  { id: 'e_tw_hill', from: 'j_tekdi_west', to: 'local_hill', style: 'tekdi_climb', width: 14, median: false, allowPrivateCars: true },
-  { id: 'e_hill_te', from: 'local_hill', to: 'j_tekdi_east', style: 'tekdi_climb', width: 14, median: false, allowPrivateCars: true },
-  { id: 'e_te_ocs', from: 'j_tekdi_east', to: 'oc_s', style: 'tekdi_climb', width: 14, median: false, allowPrivateCars: true },
+  { id: 'e_south_trs', name: 'Tilak Road · South Peth Entry', from: 'j_south', to: 'tr_s', style: 'pune_corridor', width: 16, median: true, allowPrivateCars: true },
+  { id: 'e_trs_ocs', name: 'Parvati Peth Approach Road', from: 'tr_s', to: 'oc_s', style: 'pune_corridor', width: 14, median: false, allowPrivateCars: true },
+  { id: 'e_ocs_tw', name: 'Parvati Foothill Road', from: 'oc_s', to: 'j_tekdi_west', style: 'tekdi_climb', width: 14, median: false, allowPrivateCars: true },
+  { id: 'e_tw_hill', name: 'Parvati Temple Climb (West)', from: 'j_tekdi_west', to: 'local_hill', style: 'tekdi_climb', width: 14, median: false, allowPrivateCars: true },
+  { id: 'e_hill_te', name: 'Parvati Temple Climb (East)', from: 'local_hill', to: 'j_tekdi_east', style: 'tekdi_climb', width: 14, median: false, allowPrivateCars: true },
+  { id: 'e_te_ocs', name: 'Parvati Foothill East Road', from: 'j_tekdi_east', to: 'oc_s', style: 'tekdi_climb', width: 14, median: false, allowPrivateCars: true },
 
-  // === OLD CITY TRADITIONAL PETH NARROW STREETS (NO OUTSIDE CARS — CITY BUSES & WALKERS ONLY!) ===
-  { id: 'oc_ring_s_sw', from: 'oc_s', to: 'oc_sw', style: 'old_city_lane', width: 10.5, median: false, oldCityRestricted: true, allowPrivateCars: false },
-  { id: 'oc_ring_sw_w', from: 'oc_sw', to: 'oc_w', style: 'old_city_lane', width: 10.5, median: false, oldCityRestricted: true, allowPrivateCars: false },
-  { id: 'oc_ring_w_nw', from: 'oc_w', to: 'oc_nw', style: 'old_city_lane', width: 10.5, median: false, oldCityRestricted: true, allowPrivateCars: false },
-  { id: 'oc_ring_nw_n', from: 'oc_nw', to: 'oc_n', style: 'old_city_lane', width: 10.5, median: false, oldCityRestricted: true, allowPrivateCars: false },
-  { id: 'oc_ring_n_ne', from: 'oc_n', to: 'oc_ne', style: 'old_city_lane', width: 10.5, median: false, oldCityRestricted: true, allowPrivateCars: false },
-  { id: 'oc_ring_ne_e', from: 'oc_ne', to: 'oc_e', style: 'old_city_lane', width: 10.5, median: false, oldCityRestricted: true, allowPrivateCars: false },
-  { id: 'oc_ring_e_se', from: 'oc_e', to: 'oc_se', style: 'old_city_lane', width: 10.5, median: false, oldCityRestricted: true, allowPrivateCars: false },
-  { id: 'oc_ring_se_s', from: 'oc_se', to: 'oc_s', style: 'old_city_lane', width: 10.5, median: false, oldCityRestricted: true, allowPrivateCars: false },
+  // === TRANSITION ZONE CAR-ALLOWED APPROACH ROADS TO OLD TOWN ENTRY PARKING ===
+  { id: 'e_north_trn', name: 'Shivaji Road · North Peth Entry', from: 'j_north', to: 'tr_n', style: 'pune_corridor', width: 16, median: true, allowPrivateCars: true },
+  { id: 'e_wm_trw', name: 'Karve-Deccan · West Peth Entry', from: 'j_west_mid', to: 'tr_w', style: 'pune_corridor', width: 16, median: true, allowPrivateCars: true },
+  { id: 'e_em_tre', name: 'Laxmi Road · East Peth Entry', from: 'j_east_mid', to: 'tr_e', style: 'pune_corridor', width: 16, median: true, allowPrivateCars: true },
 
-  // === OLD CITY BUS GATEWAYS TO OUTER PUNE RING (NO OUTSIDE CARS — CITY BUSES & WALKERS ONLY!) ===
-  { id: 'oc_link_sw', from: 'oc_sw', to: 'j_west_south', style: 'old_city_lane', width: 10.5, median: false, oldCityRestricted: true, allowPrivateCars: false },
-  { id: 'oc_link_w', from: 'oc_w', to: 'j_west_mid', style: 'old_city_lane', width: 10.5, median: false, oldCityRestricted: true, allowPrivateCars: false },
-  { id: 'oc_link_nw', from: 'oc_nw', to: 'j_nw', style: 'old_city_lane', width: 10.5, median: false, oldCityRestricted: true, allowPrivateCars: false },
-  { id: 'oc_link_n', from: 'oc_n', to: 'j_north', style: 'old_city_lane', width: 10.5, median: false, oldCityRestricted: true, allowPrivateCars: false },
-  { id: 'oc_link_ne', from: 'oc_ne', to: 'j_east_north', style: 'old_city_lane', width: 10.5, median: false, oldCityRestricted: true, allowPrivateCars: false },
-  { id: 'oc_link_e', from: 'oc_e', to: 'j_east_mid', style: 'old_city_lane', width: 10.5, median: false, oldCityRestricted: true, allowPrivateCars: false },
-  { id: 'oc_link_se', from: 'oc_se', to: 'cafe_nearby', style: 'old_city_lane', width: 10.5, median: false, oldCityRestricted: true, allowPrivateCars: false },
+  // === OLD TOWN NARROW 7.2m TRADITIONAL PETH STREETS (NO OUTSIDE CARS — CITY BUSES & WALKERS ONLY!) ===
+  { id: 'oc_ring_s_sw', from: 'oc_s', to: 'oc_sw', style: 'old_city_lane', width: 7.2, median: false, oldCityRestricted: true, allowPrivateCars: false },
+  { id: 'oc_ring_sw_w', from: 'oc_sw', to: 'oc_w', style: 'old_city_lane', width: 7.2, median: false, oldCityRestricted: true, allowPrivateCars: false },
+  { id: 'oc_ring_w_nw', from: 'oc_w', to: 'oc_nw', style: 'old_city_lane', width: 7.2, median: false, oldCityRestricted: true, allowPrivateCars: false },
+  { id: 'oc_ring_nw_n', from: 'oc_nw', to: 'oc_n', style: 'old_city_lane', width: 7.2, median: false, oldCityRestricted: true, allowPrivateCars: false },
+  { id: 'oc_ring_n_ne', from: 'oc_n', to: 'oc_ne', style: 'old_city_lane', width: 7.2, median: false, oldCityRestricted: true, allowPrivateCars: false },
+  { id: 'oc_ring_ne_e', from: 'oc_ne', to: 'oc_e', style: 'old_city_lane', width: 7.2, median: false, oldCityRestricted: true, allowPrivateCars: false },
+  { id: 'oc_ring_e_se', from: 'oc_e', to: 'oc_se', style: 'old_city_lane', width: 7.2, median: false, oldCityRestricted: true, allowPrivateCars: false },
+  { id: 'oc_ring_se_s', from: 'oc_se', to: 'oc_s', style: 'old_city_lane', width: 7.2, median: false, oldCityRestricted: true, allowPrivateCars: false },
+
+  // === OLD TOWN BUS & WALKER GATEWAYS (NARROW 7.2m CAR-FREE ENTRIES FROM TRANSITION & OUTER RING) ===
+  { id: 'oc_link_sw', from: 'oc_sw', to: 'j_west_south', style: 'old_city_lane', width: 7.2, median: false, oldCityRestricted: true, allowPrivateCars: false },
+  { id: 'oc_link_w', from: 'oc_w', to: 'tr_w', style: 'old_city_lane', width: 7.2, median: false, oldCityRestricted: true, allowPrivateCars: false },
+  { id: 'oc_link_nw', from: 'oc_nw', to: 'j_nw', style: 'old_city_lane', width: 7.2, median: false, oldCityRestricted: true, allowPrivateCars: false },
+  { id: 'oc_link_n', from: 'oc_n', to: 'tr_n', style: 'old_city_lane', width: 7.2, median: false, oldCityRestricted: true, allowPrivateCars: false },
+  { id: 'oc_link_ne', from: 'oc_ne', to: 'j_east_north', style: 'old_city_lane', width: 7.2, median: false, oldCityRestricted: true, allowPrivateCars: false },
+  { id: 'oc_link_e', from: 'oc_e', to: 'tr_e', style: 'old_city_lane', width: 7.2, median: false, oldCityRestricted: true, allowPrivateCars: false },
+  { id: 'oc_link_se', from: 'oc_se', to: 'cafe_nearby', style: 'old_city_lane', width: 7.2, median: false, oldCityRestricted: true, allowPrivateCars: false },
 
   // === WESTERN CITY EDGE -> HILLTOP RESTAURANT & WATERFALL GHAT ===
   { id: 'e_wm_hilltop', from: 'j_west_mid', to: 'hilltop_restaurant', style: 'hilltop_climb', width: 15, median: false },
@@ -319,7 +336,12 @@ export const PARKING_LOT_SPECS = [
   { id: 'cafe_nearby', label: 'CAFE PARKING', x: 1308, y: 0, z: 684, yaw: Math.PI * 0.5, width: 20.5, depth: 13.5, bayCount: 5, occupiedBays: [0, 4] },
   { id: 'cafe_opposite', label: 'BOTANICAL PARKING', x: 1348, y: 0, z: -1336, yaw: Math.PI * 0.5, width: 20.5, depth: 13.5, bayCount: 5, occupiedBays: [0, 4] },
   { id: 'local_hill', label: 'CITY VIEW PARKING', x: 0, y: 44, z: -12, yaw: 0, width: 20.5, depth: 13.5, bayCount: 5, occupiedBays: [0, 4] },
-  { id: 'lonavala', label: 'LONAVALA PARKING', x: -2232, y: 30, z: -3155, yaw: -Math.PI * 0.5, width: 20.5, depth: 13.5, bayCount: 5, occupiedBays: [0, 4] }
+  { id: 'lonavala', label: 'LONAVALA PARKING', x: -2232, y: 30, z: -3155, yaw: -Math.PI * 0.5, width: 20.5, depth: 13.5, bayCount: 5, occupiedBays: [0, 4] },
+  // 4 Large Multi-Bay Old Town Entry Parking Lots inside the Transition Zone from ALL 4 Cardinal Directions!
+  { id: 'old_town_park_s', label: 'OLD TOWN SOUTH PARKING', marathiName: 'जुने पुणे दक्षिण पार्किंग', isTransitionParking: true, x: 34, y: 0, z: 740, yaw: Math.PI * 0.5, width: 28.0, depth: 14.0, bayCount: 7, occupiedBays: [0, 6] },
+  { id: 'old_town_park_n', label: 'OLD TOWN NORTH PARKING', marathiName: 'जुने पुणे उत्तर पार्किंग', isTransitionParking: true, x: 34, y: 0, z: -830, yaw: Math.PI * 0.5, width: 28.0, depth: 14.0, bayCount: 7, occupiedBays: [0, 6] },
+  { id: 'old_town_park_w', label: 'OLD TOWN WEST PARKING', marathiName: 'जुने पुणे पश्चिम पार्किंग', isTransitionParking: true, x: -820, y: 0, z: -158, yaw: Math.PI, width: 28.0, depth: 14.0, bayCount: 7, occupiedBays: [0, 6] },
+  { id: 'old_town_park_e', label: 'OLD TOWN EAST PARKING', marathiName: 'जुने पुणे पूर्व पार्किंग', isTransitionParking: true, x: 860, y: 0, z: -118, yaw: Math.PI, width: 28.0, depth: 14.0, bayCount: 7, occupiedBays: [0, 6] }
 ];
 
 // ---------- 2. NEIGHBOURHOOD POLYGONS WITH ~500m STRAIGHT-LINE BOUNDARY LOCUS ----------
@@ -381,20 +403,37 @@ function buildNeighborhoods() {
   const specs = [
     {
       id: 'old_city',
-      name: 'Old City · Pune Peths',
-      marathiName: 'जुने पुणे · पेठा',
+      name: 'Old Town · Pune Peths',
+      marathiName: 'जुने पुणे · गावठाण पेठा',
       zoneType: 'old_city',
       allowPrivateCars: false,
-      color: 'rgba(218, 134, 78, 0.22)',
-      strokeColor: 'rgba(235, 162, 102, 0.65)',
+      color: 'rgba(218, 134, 78, 0.25)',
+      strokeColor: 'rgba(235, 162, 102, 0.72)',
       center: { x: 0, z: -40 },
-      // Rough ~1.0 km radius, explicitly NON-circular historical Pune Peth shape (830m..1170m)!
+      // Compact half-radius (~535 m) non-circular Old Town core tightly hugging Parvati Hill!
       radialFn: (th) =>
-        990 +
-        145 * Math.cos(th - 0.18) -
-        95 * Math.cos(2 * th + 0.55) +
-        75 * Math.sin(3 * th - 0.45) -
-        42 * Math.cos(4 * th + 0.2)
+        535 +
+        68 * Math.cos(th - 0.18) -
+        44 * Math.cos(2 * th + 0.55) +
+        36 * Math.sin(3 * th - 0.45) -
+        20 * Math.cos(4 * th + 0.2)
+    },
+    {
+      id: 'old_new_transition',
+      name: 'Peth–Deccan Transition Ring',
+      marathiName: 'पेठ–डेक्कन संक्रमण क्षेत्र',
+      zoneType: 'transition',
+      allowPrivateCars: true,
+      color: 'rgba(186, 164, 112, 0.14)',
+      strokeColor: 'rgba(214, 192, 138, 0.46)',
+      center: { x: 0, z: -40 },
+      // Outer transition zone (~535 m to ~1,010 m) mixing Wadas, 2-3F Indian buildings & modern mid-rise + Old Town entry parking!
+      radialFn: (th) =>
+        1005 +
+        135 * Math.cos(th - 0.18) -
+        88 * Math.cos(2 * th + 0.55) +
+        68 * Math.sin(3 * th - 0.45) -
+        38 * Math.cos(4 * th + 0.2)
     },
     {
       id: 'sahyadri_heights',
@@ -626,15 +665,49 @@ function parseBuildingYaml(yamlText) {
   return cfg;
 }
 
-function precompileBuildingsAndTechParks(neighborhoods, edgeSamples, buildingCfg) {
+function parseWadaStylesYaml(yamlText) {
+  const styles = [];
+  let inWada = false;
+  let cur = null;
+  for (const raw of yamlText.split(/\r?\n/)) {
+    const st = raw.trim();
+    if (!st || st.startsWith('#')) continue;
+    const ind = raw.search(/\S/);
+    if (ind === 0) {
+      inWada = st.toLowerCase().startsWith('wada_styles:');
+      continue;
+    }
+    if (!inWada) continue;
+    if (st.startsWith('- ')) {
+      cur = {};
+      styles.push(cur);
+      const rest = st.slice(2).trim();
+      const m = rest.match(/^([a-zA-Z0-9_]+)\s*:\s*(.*)$/);
+      if (m) cur[m[1]] = m[2].replace(/^["']|["']$/g, '');
+      continue;
+    }
+    if (!cur) continue;
+    const m = st.match(/^([a-zA-Z0-9_]+)\s*:\s*(.*)$/);
+    if (m) {
+      const val = m[2].trim().replace(/^["']|["']$/g, '');
+      cur[m[1]] = val === 'true' ? true : val === 'false' ? false : val;
+    }
+  }
+  return styles;
+}
+
+function precompileBuildingsAndTechParks(neighborhoods, edgeSamples, buildingCfg, wadaStyles) {
   const rand = mulberry32(411038);
   const oldCityPoly = neighborhoods.find((n) => n.id === 'old_city').boundary;
+  const transPoly = neighborhoods.find((n) => n.id === 'old_new_transition').boundary;
   const landmarks = Object.values(MAP_NODES).filter((n) => n.landmark);
   const home = MAP_NODES.home;
   const cafe1 = MAP_NODES.cafe_nearby;
   const cafe2 = MAP_NODES.cafe_opposite;
 
-  // Named Tech Park hubs where official/commercial buildings naturally cluster!
+  const isNearParkingLot = (x, z, pad = 16) =>
+    PARKING_LOT_SPECS.some((lot) => Math.hypot(x - lot.x, z - lot.z) < Math.max(lot.width, lot.depth) * 0.65 + pad);
+
   const techParkSeeds = [
     { id: 'tp_magarpatta', name: 'Magarpatta Cyber Park', marathiName: 'मगरपट्टा आयटी पार्क', x: 1460, z: -180, radius: 260 },
     { id: 'tp_kharadi', name: 'Kharadi EON Tech Hub', marathiName: 'खराडी आयटी हब', x: 1440, z: -760, radius: 240 },
@@ -645,49 +718,129 @@ function precompileBuildingsAndTechParks(neighborhoods, edgeSamples, buildingCfg
 
   const towers = [];
   const traditionalWadas = [];
+  const wadaCountStyles = Math.max(1, wadaStyles.length);
 
-  // A. OLD CITY TRADITIONAL PUNE WADA BUILDINGS (dense traditional 2-4 floor Wadas around center hill!)
-  const wadaStep = 50;
-  for (let x = -1120; x <= 1140; x += wadaStep) {
-    for (let z = -1140; z <= 1020; z += wadaStep) {
-      const jx = x + (rand() - 0.5) * 14;
-      const jz = z + (rand() - 0.5) * 14;
+  // A. COMPACT OLD TOWN CORE (~535 m radius): Dense shoulder-to-shoulder packing (24 m grid!)
+  //    Mixing ~55% diverse Traditional Pune Wadas (5 real styles from items_list.yaml) + ~45% 2–3 Floor Indian City Buildings!
+  const oldStep = 24;
+  for (let x = -640; x <= 640; x += oldStep) {
+    for (let z = -660; z <= 580; z += oldStep) {
+      const jx = x + (rand() - 0.5) * 4.5;
+      const jz = z + (rand() - 0.5) * 4.5;
       if (!pointInPolygon(jx, jz, oldCityPoly)) continue;
-      // Keep Parvati Hill peak & slopes completely clear for the temple & hill woods!
-      if (Math.hypot(jx - 0, jz - -40) < 355) continue;
-      if (minDistToEdges(jx, jz, edgeSamples) < 18.5) continue;
-      if (rand() > 0.64) continue;
+      // Keep Parvati Hill peak & slopes clear for temple & woods
+      if (Math.hypot(jx - 0, jz - -40) < 315) continue;
+      if (minDistToEdges(jx, jz, edgeSamples) < 11.2) continue;
+      if (isNearParkingLot(jx, jz, 12)) continue;
+      if (rand() > 0.84) continue;
 
-      const floors = 2 + Math.floor(rand() * 3); // 2 to 4 stories traditional Pune Wada!
-      const w = 12.5 + rand() * 7.5;
-      const d = 11.5 + rand() * 7.0;
-      const rotY = (Math.floor(rand() * 4) * Math.PI) / 2 + (rand() - 0.5) * 0.08;
+      const isIndianLowrise = rand() < 0.45;
+      const floors = isIndianLowrise ? 2 + Math.floor(rand() * 2) : 2 + Math.floor(rand() * 2); // 2-3 floors dense Peth scale!
+      const w = 11.5 + rand() * 5.2;
+      const d = 10.5 + rand() * 4.8;
+      const rotY = (Math.floor(rand() * 4) * Math.PI) / 2 + (rand() - 0.5) * 0.05;
+      const styleIdx = isIndianLowrise ? Math.floor(rand() * 3) : Math.floor(rand() * wadaCountStyles);
+      const ws = !isIndianLowrise ? wadaStyles[styleIdx] : null;
       traditionalWadas.push({
+        buildingType: isIndianLowrise ? 'indian_lowrise' : 'wada',
+        wadaStyleId: ws ? ws.id : `indian_lowrise_${styleIdx}`,
         x: Math.round(jx * 10) / 10,
         z: Math.round(jz * 10) / 10,
         w: Math.round(w * 10) / 10,
         d: Math.round(d * 10) / 10,
         floors,
-        floorH: 3.25,
+        floorH: isIndianLowrise ? 3.15 : 3.3,
         rotY: Math.round(rotY * 1000) / 1000,
-        wallPaletteIdx: Math.floor(rand() * 4),
-        roofPaletteIdx: rand() < 0.82 ? 0 : 1,
-        hasBalcony: rand() < 0.85,
-        hasShopfront: rand() < 0.58
+        wallPaletteIdx: styleIdx,
+        roofStyle: isIndianLowrise ? 'flat_parapet' : (ws?.roof_style || 'mangalore_red'),
+        roofPaletteIdx: ws?.roof_style === 'slate_hip' ? 1 : 0,
+        hasBalcony: isIndianLowrise ? rand() < 0.72 : (ws ? Boolean(ws.has_carved_balcony) : rand() < 0.8),
+        hasShopfront: rand() < 0.65,
+        hasWaterTank: isIndianLowrise && rand() < 0.7
       });
     }
   }
 
-  // B. OUTER MODERN PUNE HIGH-RISE TOWERS (Residential with Compound Borders + Official Commercial in Tech Parks!)
+  // B. OLD–NEW TRANSITION RING (~535 m to ~1,010 m): Authentic mixture of Traditional Wadas, 2–3F Indian Buildings & Mid-Rise Modern Towers!
+  const transStep = 44;
+  for (let x = -1140; x <= 1160; x += transStep) {
+    for (let z = -1160; z <= 1040; z += transStep) {
+      const jx = x + (rand() - 0.5) * 10;
+      const jz = z + (rand() - 0.5) * 10;
+      if (pointInPolygon(jx, jz, oldCityPoly)) continue;
+      if (!pointInPolygon(jx, jz, transPoly)) continue;
+      if (minDistToEdges(jx, jz, edgeSamples) < 22) continue;
+      if (isNearParkingLot(jx, jz, 20)) continue;
+      if (rand() > 0.66) continue;
+
+      const roll = rand();
+      if (roll < 0.66) {
+        // Wada (35%) or 2–3F Indian City Building (31%)
+        const isIndianLowrise = roll >= 0.35;
+        const floors = 2 + Math.floor(rand() * 2);
+        const w = 12.5 + rand() * 5.8;
+        const d = 11.5 + rand() * 5.2;
+        const rotY = (Math.floor(rand() * 4) * Math.PI) / 2 + (rand() - 0.5) * 0.06;
+        const styleIdx = isIndianLowrise ? Math.floor(rand() * 3) : Math.floor(rand() * wadaCountStyles);
+        const ws = !isIndianLowrise ? wadaStyles[styleIdx] : null;
+        traditionalWadas.push({
+          buildingType: isIndianLowrise ? 'indian_lowrise' : 'wada',
+          wadaStyleId: ws ? ws.id : `indian_lowrise_${styleIdx}`,
+          x: Math.round(jx * 10) / 10,
+          z: Math.round(jz * 10) / 10,
+          w: Math.round(w * 10) / 10,
+          d: Math.round(d * 10) / 10,
+          floors,
+          floorH: isIndianLowrise ? 3.15 : 3.3,
+          rotY: Math.round(rotY * 1000) / 1000,
+          wallPaletteIdx: styleIdx,
+          roofStyle: isIndianLowrise ? 'flat_parapet' : (ws?.roof_style || 'mangalore_red'),
+          roofPaletteIdx: ws?.roof_style === 'slate_hip' ? 1 : 0,
+          hasBalcony: isIndianLowrise ? rand() < 0.72 : (ws ? Boolean(ws.has_carved_balcony) : true),
+          hasShopfront: rand() < 0.6,
+          hasWaterTank: isIndianLowrise && rand() < 0.68
+        });
+      } else {
+        // Mid-rise Modern Pune Transition Building (6–13 floors)
+        if (minDistToEdges(jx, jz, edgeSamples) < 26) continue;
+        const isCommercial = rand() < 0.3;
+        const kind = isCommercial ? 'commercial' : 'residential';
+        const floors = 6 + Math.floor(rand() * 8);
+        const floorH = isCommercial ? buildingCfg.floorHeightCommercial : buildingCfg.floorHeightResidential;
+        const w = 14.5 + rand() * 7.5;
+        const d = 13.5 + rand() * 6.5;
+        const rotY = (Math.floor(rand() * 4) * Math.PI) / 2 + (rand() - 0.5) * 0.05;
+        towers.push({
+          id: `bldg_${towers.length}`,
+          kind,
+          x: Math.round(jx * 10) / 10,
+          z: Math.round(jz * 10) / 10,
+          w: Math.round(w * 10) / 10,
+          d: Math.round(d * 10) / 10,
+          floors,
+          floorH,
+          stiltH: buildingCfg.groundStiltHeight,
+          rotY: Math.round(rotY * 1000) / 1000,
+          styleIdx: isCommercial ? 2 + Math.floor(rand() * 2) : Math.floor(rand() * 2),
+          hasBeacon: false,
+          hasCompoundBorder: kind === 'residential',
+          techParkSeedId: null
+        });
+      }
+    }
+  }
+
+  // C. OUTER MODERN PUNE HIGH-RISE TOWERS (Residential with Compound Borders + Official Commercial in Tech Parks!)
   const modernStep = 80;
   for (let x = -1580; x <= 1660; x += modernStep) {
     for (let z = -1560; z <= 1580; z += modernStep) {
       const jx = x + (rand() - 0.5) * 20;
       const jz = z + (rand() - 0.5) * 20;
 
-      // Strictly OUTSIDE Old City! (Old City has ONLY traditional Wadas!)
-      if (pointInPolygon(jx, jz, oldCityPoly)) continue;
+      // Strictly OUTSIDE Old Town & Transition Ring!
+      if (pointInPolygon(jx, jz, transPoly)) continue;
       if (minDistToEdges(jx, jz, edgeSamples) < 30) continue;
+      if (isNearParkingLot(jx, jz, 22)) continue;
 
       // Clear of Sahyadri Heights society compound + sunrise East view corridor!
       if (jx > home.x - 86 && jx < home.x + 102 && jz > home.z - 20 && jz < home.z + 150) continue;
@@ -906,6 +1059,11 @@ function solveBusNetworkOptimization(neighborhoods, edgeMetaById) {
     const sy = pts[idx].y;
     const shelterYaw = Math.atan2(-leftX, -leftZ); // Shelter front faces directly toward the road!
 
+    // Paired opposite-sidewalk shelter for reversible/return-direction buses!
+    const oppX = pts[idx].x - leftX * latOffset;
+    const oppZ = pts[idx].z - leftZ * latOffset;
+    const oppYaw = Math.atan2(leftX, leftZ);
+
     return {
       id: stopId,
       nodeId,
@@ -916,6 +1074,9 @@ function solveBusNetworkOptimization(neighborhoods, edgeMetaById) {
       x: Math.round(sx * 10) / 10,
       y: Math.round(sy * 100) / 100,
       z: Math.round(sz * 10) / 10,
+      oppX: Math.round(oppX * 10) / 10,
+      oppZ: Math.round(oppZ * 10) / 10,
+      oppYaw: Math.round(oppYaw * 1000) / 1000,
       nodeX: nd.x,
       nodeZ: nd.z,
       roadYaw: Math.round(Math.atan2(fx, fz) * 1000) / 1000,
@@ -943,10 +1104,10 @@ function solveBusNetworkOptimization(neighborhoods, edgeMetaById) {
     coveragePoints.push({ x: nd.x, z: nd.z, nodeId: id });
   }
 
-  // Candidate city bus stop nodes: all Pune city nodes (excluding highway & lonavala)
+  // Candidate city bus stop nodes: all Pune city nodes (excluding highway, lonavala, waterfall, and player's private home!)
   const candidateNodeIds = Object.keys(MAP_NODES).filter((id) => {
     const nd = MAP_NODES[id];
-    return !nd.isHighwayNode && !nd.isLonavala && id !== 'waterfall' && adjCity[id].length > 0;
+    return !nd.isHighwayNode && !nd.isLonavala && id !== 'waterfall' && id !== 'home' && adjCity[id].length > 0;
   });
 
   // Step A: Greedy Minimum Set Cover for <= 500 m walk coverage across 100% of Pune city!
@@ -981,9 +1142,11 @@ function solveBusNetworkOptimization(neighborhoods, edgeMetaById) {
     for (const idx of coverMap.get(bestNid)) uncovered.delete(idx);
   }
 
-  // Step B: Enumerate ALL simple road paths with total length <= 1,490 m (strictly <= 1.5 km!)
+  // Step B: Enumerate simple road paths with total length >= 2,000 m (at least 2 km) and >= 4 stops!
   // Score every path by minimum turns + maximum covered stops + bridging connectivity!
-  const MAX_CITY_ROUTE_M = 1490;
+  const MIN_CITY_ROUTE_M = 2000;
+  const MAX_CITY_ROUTE_M = 3600;
+  const MIN_CITY_STOPS = 4;
   const candidateRoutes = [];
 
   const getEdgeDirAtNode = (link, exiting) => {
@@ -999,13 +1162,20 @@ function solveBusNetworkOptimization(neighborhoods, edgeMetaById) {
   };
 
   const dfs = (curNode, nodeSeq, edgeSeq, totalLen, totalTurnRad, turnCount, lastDir) => {
-    if (edgeSeq.length >= 1) {
+    const stopNodeIds = nodeSeq.filter((nid) => nid !== 'home');
+    if (
+      totalLen >= MIN_CITY_ROUTE_M &&
+      stopNodeIds.length >= MIN_CITY_STOPS &&
+      nodeSeq[0] !== 'home' &&
+      nodeSeq[nodeSeq.length - 1] !== 'home'
+    ) {
       // Canonicalize undirected route signature to avoid duplicate reversed paths
       const fwdKey = nodeSeq.join('>');
       const revKey = [...nodeSeq].reverse().join('>');
       if (fwdKey <= revKey) {
         candidateRoutes.push({
           nodeIds: [...nodeSeq],
+          stopNodeIds,
           edgeIds: [...edgeSeq],
           lengthMeters: totalLen,
           totalTurnRad,
@@ -1013,7 +1183,7 @@ function solveBusNetworkOptimization(neighborhoods, edgeMetaById) {
         });
       }
     }
-    if (edgeSeq.length >= 4) return;
+    if (edgeSeq.length >= 7) return;
     for (const link of adjCity[curNode]) {
       if (nodeSeq.includes(link.to)) continue;
       const nextLen = totalLen + link.length;
@@ -1055,8 +1225,9 @@ function solveBusNetworkOptimization(neighborhoods, edgeMetaById) {
       g.get(b).add(a);
     };
     for (const r of routesList) {
-      for (const n of r.nodeIds) activeNodes.add(n);
-      for (let i = 0; i < r.nodeIds.length - 1; i++) addEdge(r.nodeIds[i], r.nodeIds[i + 1]);
+      const sNodes = r.stopNodeIds || r.nodeIds;
+      for (const n of sNodes) activeNodes.add(n);
+      for (let i = 0; i < sNodes.length - 1; i++) addEdge(sNodes[i], sNodes[i + 1]);
     }
     const arr = Array.from(activeNodes);
     for (let i = 0; i < arr.length; i++) {
@@ -1100,7 +1271,7 @@ function solveBusNetworkOptimization(neighborhoods, edgeMetaById) {
       let overlapServed = 0;
       const touchedComps = new Set();
 
-      for (const n of cr.nodeIds) {
+      for (const n of cr.stopNodeIds) {
         if (selectedNodeIds.has(n) && !servedNodes.has(n)) newReq++;
         if (servedNodes.has(n)) overlapServed++;
         if (compOf.has(n)) touchedComps.add(compOf.get(n));
@@ -1112,12 +1283,12 @@ function solveBusNetworkOptimization(neighborhoods, edgeMetaById) {
 
       // Objective function: maximize newly covered stops & component merges, strongly penalize turns & sharp bends!
       const score =
-        newReq * 120 +
+        newReq * 130 +
         mergesComps * 180 +
-        (overlapServed > 0 ? 22 : 0) + // Encourage direct stop transfers!
-        cr.lengthMeters * 0.015 -
-        cr.turnCount * 34 -
-        cr.totalTurnRad * 26;
+        (overlapServed > 0 ? 22 : 0) +
+        cr.lengthMeters * 0.01 -
+        cr.turnCount * 32 -
+        cr.totalTurnRad * 24;
 
       if (score > bestScore) {
         bestScore = score;
@@ -1127,21 +1298,21 @@ function solveBusNetworkOptimization(neighborhoods, edgeMetaById) {
 
     if (!bestRoute) break;
     chosenCityRoutes.push(bestRoute);
-    for (const n of bestRoute.nodeIds) servedNodes.add(n);
+    for (const n of bestRoute.stopNodeIds) servedNodes.add(n);
   }
 
   // Phase 2: Redundant-route pruning pass — strictly minimize total bus count while maintaining 100% cover & 1 component!
   for (let i = chosenCityRoutes.length - 1; i >= 0; i--) {
     const trial = chosenCityRoutes.filter((_, idx) => idx !== i);
     const trialServed = new Set();
-    for (const r of trial) for (const n of r.nodeIds) trialServed.add(n);
+    for (const r of trial) for (const n of r.stopNodeIds) trialServed.add(n);
     const allReqCovered = Array.from(selectedNodeIds).every((n) => trialServed.has(n));
     if (allReqCovered && computeComponents(trial).compCount <= 1) {
       chosenCityRoutes.splice(i, 1);
     }
   }
 
-  // Build final sidewalk Stop objects for all City Bus stops
+  // Build final sidewalk Stop objects for all City Bus stops (excluding player's private home!)
   const stopsByNodeId = new Map();
   const stops = [];
   const getOrCreateStop = (nodeId, preferredEdgeId, kind = 'city') => {
@@ -1159,14 +1330,15 @@ function solveBusNetworkOptimization(neighborhoods, edgeMetaById) {
   // Number City Bus routes strictly NUMERICALLY ONLY: "1", "2", "3", ...
   const cityRoutes = chosenCityRoutes.map((cr, idx) => {
     const routeNumber = String(idx + 1);
-    const stopIds = cr.nodeIds.map((nid, i) => {
-      const prefEdge = cr.edgeIds[Math.min(i, cr.edgeIds.length - 1)];
+    const stopIds = cr.stopNodeIds.map((nid) => {
+      const nIdx = cr.nodeIds.indexOf(nid);
+      const prefEdge = cr.edgeIds[Math.min(Math.max(0, nIdx), cr.edgeIds.length - 1)];
       const st = getOrCreateStop(nid, prefEdge, 'city');
       if (!st.routeNumbers.includes(routeNumber)) st.routeNumbers.push(routeNumber);
       return st.id;
     });
-    const firstStop = stopsByNodeId.get(cr.nodeIds[0]);
-    const lastStop = stopsByNodeId.get(cr.nodeIds[cr.nodeIds.length - 1]);
+    const firstStop = stopsByNodeId.get(cr.stopNodeIds[0]);
+    const lastStop = stopsByNodeId.get(cr.stopNodeIds[cr.stopNodeIds.length - 1]);
     return {
       routeNumber,
       type: 'city',
@@ -1174,6 +1346,7 @@ function solveBusNetworkOptimization(neighborhoods, edgeMetaById) {
       name: `${firstStop.name} ↔ ${lastStop.name}`,
       marathiName: `${firstStop.marathiName || firstStop.name} ↔ ${lastStop.marathiName || lastStop.name}`,
       nodeIds: cr.nodeIds,
+      stopNodeIds: cr.stopNodeIds,
       edgeIds: cr.edgeIds,
       stopIds,
       lengthMeters: Math.round(cr.lengthMeters),
@@ -1254,18 +1427,18 @@ function solveBusNetworkOptimization(neighborhoods, edgeMetaById) {
   };
 
   const expressRoutes = [
-    // Route 101: Sahyadri Heights South -> Kothrud West Expressway -> Sahyadri Tunnel -> Lonavala Village (MSRTC Pune-Lonavala Express!)
+    // Route 101: Deccan Cyber Park -> Kothrud West Expressway -> Sahyadri Tunnel -> Lonavala Village (MSRTC Pune-Lonavala Express!)
     buildExpressRoute(
       '101',
-      ['home', 'j_home_sw', 'j_sw', 'j_west_south', 'hw_w_south', 'hw_w_mid', 'hw_w_north', 'lon_tunnel_exit', 'lon_west_entry', 'lonavala'],
-      ['home', 'j_west_south', 'hw_w_mid', 'hw_w_north', 'lonavala'],
-      8
+      ['deccan_cyber_hub', 'home', 'j_home_sw', 'j_sw', 'j_west_south', 'hw_w_south', 'hw_w_mid', 'hw_w_north', 'lon_tunnel_exit', 'lon_west_entry', 'lonavala'],
+      ['deccan_cyber_hub', 'j_west_south', 'hw_w_mid', 'hw_w_north', 'lonavala'],
+      7
     ),
-    // Route 102: Sahyadri Heights South -> East Tech Expressway -> Glasshouse Botanical Cafe (East IT Corridor Express!)
+    // Route 102: Deccan Cyber Park -> East Tech Expressway -> Glasshouse Botanical Cafe (East IT Corridor Express!)
     buildExpressRoute(
       '102',
-      ['home', 'j_home_se', 'j_se', 'hw_south_e', 'hw_se', 'hw_e_mid', 'hw_e_ne', 'j_east_north', 'cafe_opposite'],
-      ['home', 'hw_se', 'hw_e_mid', 'cafe_opposite'],
+      ['deccan_cyber_hub', 'home', 'j_home_se', 'j_se', 'hw_south_e', 'hw_se', 'hw_e_mid', 'hw_e_ne', 'j_east_north', 'cafe_opposite'],
+      ['deccan_cyber_hub', 'hw_se', 'hw_e_mid', 'cafe_opposite'],
       7
     ),
     // Route 103: Glasshouse Botanical Cafe -> Shivajinagar North -> Sahyadri Waterfall Ghat (North-West Ghat Express!)
@@ -1273,7 +1446,7 @@ function solveBusNetworkOptimization(neighborhoods, edgeMetaById) {
       '103',
       ['cafe_opposite', 'j_north_e', 'j_north', 'j_north_w', 'j_nw', 'j_ghat_mid', 'waterfall'],
       ['cafe_opposite', 'j_north', 'waterfall'],
-      9
+      8
     )
   ];
 
@@ -1326,17 +1499,22 @@ function solveBusNetworkOptimization(neighborhoods, edgeMetaById) {
   if (worstPt) console.log('Worst walk point:', worstPt, 'dist=', Math.round(maxWalkToCityBusM), 'm');
 
   const finalComp = computeComponents(chosenCityRoutes);
+  const minCityRouteM = Math.min(...cityRoutes.map((r) => r.lengthMeters));
   const maxCityRouteM = Math.max(...cityRoutes.map((r) => r.lengthMeters));
+  const minCityStops = Math.min(...cityRoutes.map((r) => r.stopIds.length));
   const minExpressSpacingM = Math.min(...expressRoutes.flatMap((r) => r.stopSpacingsM));
   const allNumericOnly = allRoutes.every((r) => /^\d+$/.test(r.routeNumber));
+  const hasHomeAsStop = stops.some((s) => s.nodeId === 'home');
   const totalCityTurns = cityRoutes.reduce((s, r) => s + r.turnCount, 0);
 
   const report = {
     verified:
       maxWalkToCityBusM <= 500 &&
       finalComp.compCount === 1 &&
-      maxCityRouteM <= 1500 &&
+      minCityRouteM >= 2000 &&
+      minCityStops >= 4 &&
       minExpressSpacingM >= 1000 &&
+      !hasHomeAsStop &&
       allNumericOnly,
     cityCoverageSampleCount: coveragePoints.length,
     maxWalkToCityBusMeters: Math.round(maxWalkToCityBusM),
@@ -1345,8 +1523,11 @@ function solveBusNetworkOptimization(neighborhoods, edgeMetaById) {
     expressBusRouteCount: expressRoutes.length,
     totalStops: stops.length,
     cityStopsCount: cityStops.length,
+    minCityRouteLengthMeters: minCityRouteM,
     maxCityRouteLengthMeters: maxCityRouteM,
+    minCityRouteStops: minCityStops,
     minExpressStopSpacingMeters: minExpressSpacingM,
+    hasHomeAsStop,
     totalCityTurns,
     avgTurnsPerCityRoute: Number((totalCityTurns / Math.max(1, cityRoutes.length)).toFixed(2)),
     allRouteNumbersNumericOnly: allNumericOnly
@@ -1365,10 +1546,467 @@ function solveBusNetworkOptimization(neighborhoods, edgeMetaById) {
   };
 }
 
+// ---------- 6. PRECOMPILE BINARY HEIGHTFIELD & TERRAIN LIGHT SCATTER (ZERO COLD-BOOT CPU BAKING!) ----------
+function hash2(x, z) {
+  const n = Math.sin(x * 127.1 + z * 311.7) * 43758.5453123;
+  return n - Math.floor(n);
+}
+function valueNoise2D(x, z) {
+  const ix = Math.floor(x);
+  const iz = Math.floor(z);
+  const fx = x - ix;
+  const fz = z - iz;
+  const ux = fx * fx * (3 - 2 * fx);
+  const uz = fz * fz * (3 - 2 * fz);
+  const a = hash2(ix, iz);
+  const b = hash2(ix + 1, iz);
+  const c = hash2(ix, iz + 1);
+  const d = hash2(ix + 1, iz + 1);
+  return a + (b - a) * ux + (c - a) * uz + (a - b - c + d) * ux * uz;
+}
+function fbm2D(x, z) {
+  let v = 0, amp = 0.55, freq = 0.0028;
+  for (let i = 0; i < 4; i++) {
+    v += amp * valueNoise2D(x * freq, z * freq);
+    freq *= 2.05;
+    amp *= 0.48;
+  }
+  return v;
+}
+
+function puneHillHeight(x, z, n) {
+  let h = 0;
+  if (x < -1230) {
+    const d = Math.min(1, (-1230 - x) / 680);
+    const ridge = Math.pow(d, 1.15) * 98 * (0.65 + n * 0.72);
+    h = Math.max(h, ridge + Math.sin(ridge * 0.16) * 3.0);
+  }
+  const dTekdi = Math.hypot(x - 0, z - -40);
+  if (dTekdi < 345) {
+    const t = Math.max(0, 1 - dTekdi / 345);
+    h = Math.max(h, t * t * (3 - 2 * t) * 48 * (0.86 + n * 0.25));
+  }
+  const dGhat = Math.hypot(x - -1760, z - -1600);
+  if (dGhat < 560) {
+    const t = Math.max(0, 1 - dGhat / 560);
+    h = Math.max(h, t * t * 54 * (0.7 + n * 0.6));
+  }
+  if (z > 1620) {
+    const d = Math.min(1, (z - 1620) / 520);
+    h = Math.max(h, d * d * 55 * (0.65 + n * 0.6));
+  }
+  return h + (n - 0.5) * 1.15;
+}
+
+function naturalHillHeight(x, z) {
+  const n = fbm2D(x, z);
+  if (z < -2040) {
+    const valleyCenterX = -1980 + Math.max(0, Math.min(1, (-2220 - z) / 1420)) * -340;
+    const distFromValleyAxis = Math.abs(x - valleyCenterX);
+    let lonH = 26.5 + Math.max(0, Math.min(1, (-2220 - z) / 1500)) * 5.5 + (n - 0.5) * 4.5;
+    if (distFromValleyAxis > 430) {
+      const dSide = Math.min(1, (distFromValleyAxis - 430) / 540);
+      const hillRise = Math.pow(dSide, 1.25) * 112 * (0.72 + n * 0.62);
+      lonH += hillRise + Math.sin(hillRise * 0.14) * 2.8;
+    }
+    if (z < -3700) {
+      const dN = Math.min(1, (-3700 - z) / 380);
+      lonH += Math.pow(dN, 1.2) * 105 * (0.74 + n * 0.55);
+    }
+    const dBarrier = Math.abs(z - -2090);
+    if (dBarrier < 220 && x < -1180) {
+      const bT = Math.cos((dBarrier / 220) * Math.PI * 0.5);
+      lonH += bT * bT * 64 * (0.75 + n * 0.45);
+    }
+    for (const lk of LONAVALA_LAKES) {
+      const ellip = Math.hypot((x - lk.x) / (lk.rx + 28), (z - lk.z) / (lk.rz + 28));
+      if (ellip < 1.15) {
+        const t = Math.max(0, Math.min(1, (1.15 - ellip) / 0.55));
+        const s = t * t * (3 - 2 * t);
+        lonH = lonH * (1 - s) + lk.bedY * s;
+      }
+    }
+    if (z > -2220) {
+      const blend = (-2040 - z) / 180;
+      const sb = blend * blend * (3 - 2 * blend);
+      const puneH = puneHillHeight(x, z, n);
+      return puneH * (1 - sb) + lonH * sb;
+    }
+    return lonH;
+  }
+  return puneHillHeight(x, z, n);
+}
+
+function precompileBinaryTerrain(edgeMetaById, neighborhoods) {
+  fs.mkdirSync(STATIC_BIN_DIR, { recursive: true });
+
+  // Prepare road segments with AABB bounds for ultra-fast spatial culling during offline bake
+  const segList = [];
+  for (const e of MAP_EDGES) {
+    const pts = edgeMetaById[e.id].pts;
+    const hw = e.width * 0.5;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i], b = pts[i + 1];
+      segList.push({
+        ax: a.x, ay: a.y, az: a.z,
+        bx: b.x, by: b.y, bz: b.z,
+        abx: b.x - a.x, abz: b.z - a.z,
+        abLenSq: (b.x - a.x) ** 2 + (b.z - a.z) ** 2,
+        hw
+      });
+    }
+  }
+  const nodePads = Object.values(MAP_NODES).map((nd) => ({
+    x: nd.x, y: nd.y, z: nd.z,
+    hw: nd.landmark ? 26 : nd.isHighwayNode ? 24 : nd.isOldCity ? 13 : 18
+  }));
+  const lots = PARKING_LOT_SPECS.map((lot) => ({
+    ...lot,
+    cos: Math.cos(lot.yaw),
+    sin: Math.sin(lot.yaw),
+    halfW: lot.width * 0.5,
+    halfD: lot.depth * 0.5
+  }));
+
+  const nearestRoad = (x, z) => {
+    let bestDistSq = Infinity, bestY = 0, bestHalfW = 9;
+    for (let i = 0; i < nodePads.length; i++) {
+      const nd = nodePads[i];
+      const dSq = (x - nd.x) ** 2 + (z - nd.z) ** 2;
+      if (dSq < bestDistSq) { bestDistSq = dSq; bestY = nd.y; bestHalfW = nd.hw; }
+    }
+    for (let p = 0; p < lots.length; p++) {
+      const lot = lots[p];
+      const dx = x - lot.x, dz = z - lot.z;
+      const lx = dx * lot.cos - dz * lot.sin;
+      const lz = dx * lot.sin + dz * lot.cos;
+      const cx = Math.max(-lot.halfW - 1.5, Math.min(lot.halfW + 1.5, lx));
+      const cz = Math.max(-lot.halfD - 5.5, Math.min(lot.halfD + 1.5, lz));
+      const dSq = (lx - cx) ** 2 + (lz - cz) ** 2;
+      if (dSq < bestDistSq) { bestDistSq = dSq; bestY = lot.y; bestHalfW = 4.5; }
+    }
+    for (let i = 0; i < segList.length; i++) {
+      const sg = segList[i];
+      let t = sg.abLenSq > 1e-4 ? ((x - sg.ax) * sg.abx + (z - sg.az) * sg.abz) / sg.abLenSq : 0;
+      t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const dx = x - (sg.ax + sg.abx * t);
+      const dz = z - (sg.az + sg.abz * t);
+      const dSq = dx * dx + dz * dz;
+      if (dSq < bestDistSq) {
+        bestDistSq = dSq;
+        bestY = sg.ay + (sg.by - sg.ay) * t;
+        bestHalfW = sg.hw;
+      }
+    }
+    return { dist: Math.sqrt(bestDistSq), y: bestY, halfW: bestHalfW };
+  };
+
+  // 1. Bake 340x380 heightfield + roadDist grid -> quantized Uint16 binary (public/static/heightfield.bin)
+  const NX = 340, NZ = 380, stride = NX + 1;
+  const totalCells = (NX + 1) * (NZ + 1);
+  const hFloat = new Float32Array(totalCells);
+  const dFloat = new Float32Array(totalCells);
+  const spanX = WORLD_BOUNDS.maxX - WORLD_BOUNDS.minX;
+  const spanZ = WORLD_BOUNDS.maxZ - WORLD_BOUNDS.minZ;
+
+  let hMin = Infinity, hMax = -Infinity, dMax = 0;
+  for (let iz = 0; iz <= NZ; iz++) {
+    const z = WORLD_BOUNDS.minZ + (iz / NZ) * spanZ;
+    for (let ix = 0; ix <= NX; ix++) {
+      const x = WORLD_BOUNDS.minX + (ix / NX) * spanX;
+      const road = nearestRoad(x, z);
+      const natH = naturalHillHeight(x, z);
+      const inTunnel = x > -2045 && x < -1855 && z < -1935 && z > -2255;
+      // Wide roadbed shoulder (halfW + 9m) prevents sloped hillside mounds from encroaching onto Western Highway & Parvati Hill Road!
+      const shoulder = inTunnel ? road.halfW + 26 : road.halfW + 9.0;
+      const blendSpan = inTunnel ? 52 : 44;
+      let h;
+      if (road.dist <= shoulder) h = road.y;
+      else if (road.dist < shoulder + blendSpan) {
+        const t = (road.dist - shoulder) / blendSpan;
+        const s = t * t * (3 - 2 * t);
+        h = road.y * (1 - s) + natH * s;
+      } else h = natH;
+
+      // Store edge-width-aware road clearance (dist - halfW) so wide 24m highways & narrow 7.2m lanes both clear terrain cleanly!
+      const clearDist = Math.max(0, road.dist - road.halfW);
+      const idx = iz * stride + ix;
+      hFloat[idx] = h;
+      dFloat[idx] = clearDist;
+      if (h < hMin) hMin = h;
+      if (h > hMax) hMax = h;
+      if (clearDist > dMax) dMax = clearDist;
+    }
+  }
+  const hScale = Math.max(0.001, hMax - hMin);
+  dMax = Math.max(1.0, dMax);
+
+  const hfHeader = new Float32Array([NX, NZ, WORLD_BOUNDS.minX, WORLD_BOUNDS.maxX, WORLD_BOUNDS.minZ, WORLD_BOUNDS.maxZ, hMin, hScale, dMax]);
+  const hQuant = new Uint16Array(totalCells);
+  const dQuant = new Uint16Array(totalCells);
+  for (let i = 0; i < totalCells; i++) {
+    hQuant[i] = Math.max(0, Math.min(65535, Math.round(((hFloat[i] - hMin) / hScale) * 65535)));
+    dQuant[i] = Math.max(0, Math.min(65535, Math.round((dFloat[i] / dMax) * 65535)));
+  }
+  const hfBuf = Buffer.concat([Buffer.from(hfHeader.buffer), Buffer.from(hQuant.buffer), Buffer.from(dQuant.buffer)]);
+  fs.writeFileSync(HEIGHTFIELD_BIN_PATH, hfBuf);
+
+  // Bilinear sampler for terrain mesh bake
+  const sampleGrid = (grid, x, z) => {
+    const fx = ((x - WORLD_BOUNDS.minX) / spanX) * NX;
+    const fz = ((z - WORLD_BOUNDS.minZ) / spanZ) * NZ;
+    const x0 = Math.max(0, Math.min(NX - 1, Math.floor(fx)));
+    const z0 = Math.max(0, Math.min(NZ - 1, Math.floor(fz)));
+    const tx = Math.max(0, Math.min(1, fx - x0));
+    const tz = Math.max(0, Math.min(1, fz - z0));
+    const v00 = grid[z0 * stride + x0];
+    const v10 = grid[z0 * stride + x0 + 1];
+    const v01 = grid[(z0 + 1) * stride + x0];
+    const v11 = grid[(z0 + 1) * stride + x0 + 1];
+    return (v00 + (v10 - v00) * tx) * (1 - tz) + (v01 + (v11 - v01) * tx) * tz;
+  };
+
+  // 2. Pre-bake 240x270 Terrain Mesh vertex Y, biome RGB & night light scatter RGB -> public/static/terrain_scatter.bin!
+  const segsX = 240, segsZ = 270;
+  const vCount = (segsX + 1) * (segsZ + 1);
+  const oldCityPoly = neighborhoods.find((n) => n.id === 'old_city')?.boundary;
+  const cafe1 = MAP_NODES.cafe_nearby, cafe2 = MAP_NODES.cafe_opposite, wf = MAP_NODES.waterfall;
+
+  const isInsideLake = (x, z, margin = 14) => {
+    for (const lk of LONAVALA_LAKES) {
+      const nx = (x - lk.x) / (lk.rx + margin);
+      const nz = (z - lk.z) / (lk.rz + margin);
+      if (nx * nx + nz * nz <= 1.0) return true;
+    }
+    return false;
+  };
+
+  // Representative highway, boulevard & landmark light scatter emitters
+  const emitters = [];
+  for (const e of MAP_EDGES) {
+    if (e.style === 'tunnel') continue;
+    const pts = edgeMetaById[e.id].pts;
+    const isHw = e.style === 'highway';
+    const isLon = e.style === 'village_highway' || e.style === 'village_lane';
+    const step = isHw ? 6 : isLon ? 16 : 9;
+    for (let i = 2; i < pts.length - 2; i += step) {
+      const p = pts[i];
+      emitters.push({
+        x: p.x, y: p.y + (isHw ? 18 : 12), z: p.z,
+        radius: isHw ? 132 : isLon ? 42 : 86,
+        maxR: isHw ? 320 : isLon ? 100 : 220,
+        weight: isHw ? 0.62 : isLon ? 0.2 : 0.4,
+        r: 1.0, g: 0.67, b: 0.3
+      });
+    }
+  }
+  for (const nd of Object.values(MAP_NODES)) {
+    if (!nd.landmark) continue;
+    emitters.push({ x: nd.x, y: nd.y + 14, z: nd.z, radius: 82, maxR: 195, weight: 0.52, r: 1.0, g: 0.7, b: 0.36 });
+  }
+
+  const lerpRgb = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+  const hexToLinear = (hex) => {
+    const v = parseInt(hex.slice(1), 16);
+    const toLin = (c) => { const s = c / 255; return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4); };
+    return [toLin((v >> 16) & 255), toLin((v >> 8) & 255), toLin(v & 255)];
+  };
+  const colBasalt = hexToLinear('#423d3a');
+  const colGrassOlive = hexToLinear('#5c7244');
+  const colLushGreen = hexToLinear('#396b3c');
+  const colLonavalaLush = hexToLinear('#326638');
+  const colLakeShore = hexToLinear('#6b6352');
+  const colWarmEarth = hexToLinear('#6c614c');
+  const colUrban = hexToLinear('#4f574b');
+  const colOldCity = hexToLinear('#5c5548');
+
+  const vyQuant = new Uint16Array(vCount);
+  const vColorU8 = new Uint8Array(vCount * 3);
+  const vScatterU8 = new Uint8Array(vCount * 3);
+  const vyFloat = new Float32Array(vCount);
+  const vxFloat = new Float32Array(vCount);
+  const vzFloat = new Float32Array(vCount);
+
+  let idx = 0;
+  for (let iz = 0; iz <= segsZ; iz++) {
+    // Three.js PlaneGeometry(spanX, spanZ, segsX, segsZ).rotateX(-PI/2) iterates row-by-row from z = -spanZ/2 to +spanZ/2!
+    const z = WORLD_BOUNDS.minZ + (iz / segsZ) * spanZ;
+    for (let ix = 0; ix <= segsX; ix++) {
+      const x = WORLD_BOUNDS.minX + (ix / segsX) * spanX;
+      const h = sampleGrid(hFloat, x, z);
+      const roadClear = sampleGrid(dFloat, x, z);
+      // Generous smooth depression under & beside EVERY road/highway/hill-climb so ZERO grass triangles ever poke above asphalt!
+      let roadSink = 0;
+      if (roadClear <= 5.0) roadSink = 0.62;
+      else if (roadClear < 26.0) {
+        const t = (roadClear - 5.0) / 21.0;
+        roadSink = 0.62 * (1 - t * t * (3 - 2 * t));
+      }
+      const yFinal = h - roadSink;
+      vxFloat[idx] = x;
+      vyFloat[idx] = yFinal;
+      vzFloat[idx] = z;
+      vyQuant[idx] = Math.max(0, Math.min(65535, Math.round(((yFinal - hMin) / hScale) * 65535)));
+
+      const inLon = z < -2100;
+      const inOld = oldCityPoly ? pointInPolygon(x, z, oldCityPoly) : false;
+      const inLk = isInsideLake(x, z, 14);
+      const inGreen = inLon || Math.hypot(x - cafe1.x, z - cafe1.z) < 320 || Math.hypot(x - cafe2.x, z - cafe2.z) < 340 || Math.hypot(x - wf.x, z - wf.z) < 420;
+      let col;
+      if (inLk) col = lerpRgb(colLakeShore, colBasalt, 0.35);
+      else if (inLon) {
+        col = lerpRgb(colLonavalaLush, colGrassOlive, h > 52 ? 0.3 : 0.18);
+        if (h > 46 && (h % 20) / 20 > 0.56) col = lerpRgb(col, colBasalt, 0.52);
+      } else if (h > 10) {
+        col = inGreen ? colLushGreen : colGrassOlive;
+        if ((h % 18) / 18 > 0.52) col = lerpRgb(col, colBasalt, 0.54);
+      } else if (inGreen) col = lerpRgb(colLushGreen, colGrassOlive, 0.25);
+      else if (inOld) col = lerpRgb(colOldCity, colGrassOlive, 0.22);
+      else if (x > -1280 && x < 1680 && z > -1480 && z < 1560) col = lerpRgb(colUrban, colGrassOlive, 0.38);
+      else col = lerpRgb(colGrassOlive, colWarmEarth, 0.28);
+
+      vColorU8[idx * 3] = Math.max(0, Math.min(255, Math.round(col[0] * 255)));
+      vColorU8[idx * 3 + 1] = Math.max(0, Math.min(255, Math.round(col[1] * 255)));
+      vColorU8[idx * 3 + 2] = Math.max(0, Math.min(255, Math.round(col[2] * 255)));
+      idx++;
+    }
+  }
+
+  // Approximate terrain vertex normals & pre-bake night light scatter!
+  const stepX = spanX / segsX;
+  const stepZ = spanZ / segsZ;
+  const rowStride = segsX + 1;
+  for (let iz = 0; iz <= segsZ; iz++) {
+    for (let ix = 0; ix <= segsX; ix++) {
+      const i = iz * rowStride + ix;
+      const vx = vxFloat[i], vy = vyFloat[i], vz = vzFloat[i];
+      const hL = vyFloat[iz * rowStride + Math.max(0, ix - 1)];
+      const hR = vyFloat[iz * rowStride + Math.min(segsX, ix + 1)];
+      const hD = vyFloat[Math.max(0, iz - 1) * rowStride + ix];
+      const hU = vyFloat[Math.min(segsZ, iz + 1) * rowStride + ix];
+      let nx = (hL - hR) / (2 * stepX);
+      let ny = 1.0;
+      let nz = (hD - hU) / (2 * stepZ);
+      const nLen = Math.hypot(nx, ny, nz) || 1;
+      nx /= nLen; ny /= nLen; nz /= nLen;
+
+      const slopeSteep = Math.max(0, 1.0 - ny);
+      let sr = 0, sg = 0, sb = 0;
+      for (let e = 0; e < emitters.length; e++) {
+        const em = emitters[e];
+        const dx = em.x - vx;
+        if (dx > em.maxR || dx < -em.maxR) continue;
+        const dz = em.z - vz;
+        if (dz > em.maxR || dz < -em.maxR) continue;
+        const dy = em.y - vy;
+        const dSq = dx * dx + dy * dy + dz * dz;
+        if (dSq >= em.maxR * em.maxR) continue;
+        const dist = Math.sqrt(dSq) + 0.001;
+        const tEdge = Math.max(0, Math.min(1, (dist - em.maxR * 0.65) / (em.maxR * 0.35)));
+        const edgeFade = 1.0 - tEdge * tEdge * (3.0 - 2.0 * tEdge);
+        const atten = edgeFade / (1.0 + (dist * dist) / (em.radius * em.radius));
+        const direct = Math.max(0, (nx * dx + ny * dy + nz * dz) / dist);
+        const contrib = em.weight * atten * (0.08 + 0.92 * Math.pow(direct, 1.15)) * (1.0 + direct * slopeSteep * 3.1);
+        sr += em.r * contrib; sg += em.g * contrib; sb += em.b * contrib;
+      }
+      if (vy > 5 || slopeSteep > 0.05) {
+        const cdx = 90 - vx, cdy = 45 - vy, cdz = -30 - vz;
+        const cDist = Math.hypot(cdx, cdy, cdz) + 0.001;
+        if (cDist < 1650) {
+          const ca = (1 - cDist / 1650) ** 2;
+          const cf = Math.max(0, (nx * cdx + ny * cdy + nz * cdz) / cDist);
+          const cb = ca * (0.04 + 0.22 * cf) * (0.28 + slopeSteep * 1.6);
+          sr += cb; sg += 0.56 * cb; sb += 0.22 * cb;
+        }
+      }
+      const rOut = (sr / (1.0 + sr * 1.6)) * 0.19;
+      const gOut = (sg / (1.0 + sg * 1.6)) * 0.165;
+      const bOut = (sb / (1.0 + sb * 1.6)) * 0.115;
+      // Quantize [0..0.25] linear into [0..255]
+      vScatterU8[i * 3] = Math.max(0, Math.min(255, Math.round((rOut / 0.25) * 255)));
+      vScatterU8[i * 3 + 1] = Math.max(0, Math.min(255, Math.round((gOut / 0.25) * 255)));
+      vScatterU8[i * 3 + 2] = Math.max(0, Math.min(255, Math.round((bOut / 0.25) * 255)));
+    }
+  }
+
+  const tmHeader = new Float32Array([segsX, segsZ, hMin, hScale, 0.25]);
+  const tmBuf = Buffer.concat([
+    Buffer.from(tmHeader.buffer),
+    Buffer.from(vyQuant.buffer),
+    Buffer.from(vColorU8.buffer),
+    Buffer.from(vScatterU8.buffer)
+  ]);
+  fs.writeFileSync(TERRAIN_BIN_PATH, tmBuf);
+
+  return {
+    heightfieldBytes: hfBuf.length,
+    terrainScatterBytes: tmBuf.length,
+    gridResX: NX,
+    gridResZ: NZ,
+    terrainSegsX: segsX,
+    terrainSegsZ: segsZ
+  };
+}
+
+// ---------- 7. STATIC SPATIAL CELL PARTITIONING (250m x 250m CELLS WITH PRECOMPILED TIER 3 & TIER 4 APPROXIMATIONS!) ----------
+function buildSpatialCellsManifest(towers, traditionalWadas, techParks) {
+  const CELL_SIZE = 250;
+  const cells = new Map();
+  const keyOf = (x, z) => {
+    const cx = Math.floor(x / CELL_SIZE);
+    const cz = Math.floor(z / CELL_SIZE);
+    return { key: `${cx}_${cz}`, cx, cz };
+  };
+  const ensureCell = (x, z) => {
+    const { key, cx, cz } = keyOf(x, z);
+    if (!cells.has(key)) {
+      cells.set(key, {
+        id: `cell_${key}`,
+        cx,
+        cz,
+        centerX: (cx + 0.5) * CELL_SIZE,
+        centerZ: (cz + 0.5) * CELL_SIZE,
+        radius: CELL_SIZE * 0.75,
+        towerIndices: [],
+        wadaIndices: [],
+        techParkIds: [],
+        // Precompiled static Tier 4 skyline impostor descriptors (merged prism blocks: [x, z, w, h, d, rotY, kindIdx])
+        t4SkylinePrisms: []
+      });
+    }
+    return cells.get(key);
+  };
+
+  towers.forEach((t, idx) => {
+    const cell = ensureCell(t.x, t.z);
+    cell.towerIndices.push(idx);
+    const totalH = Math.round((t.stiltH + t.floors * t.floorH) * 10) / 10;
+    cell.t4SkylinePrisms.push([t.x, t.z, t.w, totalH, t.d, t.rotY, t.kind === 'commercial' ? 1 : 0]);
+  });
+
+  traditionalWadas.forEach((wd, idx) => {
+    const cell = ensureCell(wd.x, wd.z);
+    cell.wadaIndices.push(idx);
+    const totalH = Math.round((0.85 + wd.floors * wd.floorH + 2.4) * 10) / 10;
+    cell.t4SkylinePrisms.push([wd.x, wd.z, wd.w, totalH, wd.d, wd.rotY, 2]);
+  });
+
+  techParks.forEach((tp) => {
+    const cell = ensureCell(tp.centerX, tp.centerZ);
+    cell.techParkIds.push(tp.id);
+  });
+
+  return {
+    cellSize: CELL_SIZE,
+    cells: Array.from(cells.values())
+  };
+}
+
 // ---------- RUN COMPILATION ----------
 function compile() {
   const yamlText = fs.readFileSync(YAML_PATH, 'utf8');
   const buildingCfg = parseBuildingYaml(yamlText);
+  const wadaStyles = parseWadaStylesYaml(yamlText);
   const neighborhoods = buildNeighborhoods();
 
   const edgeMetaById = {};
@@ -1382,14 +2020,17 @@ function compile() {
   const { towers, traditionalWadas, techParks } = precompileBuildingsAndTechParks(
     neighborhoods,
     edgeSamples,
-    buildingCfg
+    buildingCfg,
+    wadaStyles
   );
 
   const busGraph = solveBusNetworkOptimization(neighborhoods, edgeMetaById);
+  const binaryTerrainMeta = precompileBinaryTerrain(edgeMetaById, neighborhoods);
+  const spatialCells = buildSpatialCellsManifest(towers, traditionalWadas, techParks);
 
   const compiled = {
-    version: 2,
-    loaderType: 'static_precompiled',
+    version: 4,
+    loaderType: 'static_precompiled_multires',
     compiledAt: new Date().toISOString(),
     worldHalfSize: WORLD_HALF_SIZE,
     worldBounds: WORLD_BOUNDS,
@@ -1400,9 +2041,16 @@ function compile() {
     neighborhoods,
     buildings: {
       config: buildingCfg,
+      wadaStyles,
       towers,
       traditionalWadas,
       techParks
+    },
+    spatialCells,
+    binaryAssets: {
+      heightfieldPath: './static/heightfield.bin',
+      terrainScatterPath: './static/terrain_scatter.bin',
+      ...binaryTerrainMeta
     },
     busGraph
   };
@@ -1410,6 +2058,10 @@ function compile() {
   fs.writeFileSync(OUT_PATH, JSON.stringify(compiled));
   const kb = (fs.statSync(OUT_PATH).size / 1024).toFixed(1);
   console.log(`Compiled static world -> ${OUT_PATH} (${kb} KB)`);
+  console.log(
+    `Precompiled static binaries: heightfield.bin (${(binaryTerrainMeta.heightfieldBytes / 1024).toFixed(1)} KB), terrain_scatter.bin (${(binaryTerrainMeta.terrainScatterBytes / 1024).toFixed(1)} KB)`
+  );
+  console.log(`Spatial Cells (250m): ${spatialCells.cells.length} cells with precompiled Tier 2/3/4 descriptors`);
   console.log('Neighborhoods:', neighborhoods.length, '| Old City boundary edges:', neighborhoods[0].segmentLengthsM.join(', '), 'm');
   console.log(
     'Buildings:',
@@ -1419,8 +2071,6 @@ function compile() {
     `OldCityWadas=${traditionalWadas.length}`
   );
   console.log('Bus Optimization Report:', JSON.stringify(busGraph.optimizationReport, null, 2));
-  console.log('City Routes:', busGraph.routes.filter((r) => r.type === 'city').map((r) => `#${r.routeNumber} (${r.lengthMeters}m, ${r.turnCount} turns): ${r.nodeIds.join(' -> ')}`).join('\n  '));
-  console.log('Express Routes:', busGraph.routes.filter((r) => r.type === 'express').map((r) => `#${r.routeNumber} (${r.lengthMeters}m, spacings=[${r.stopSpacingsM.join(',')}]m): ${r.stopNodeIds.join(' -> ')}`).join('\n  '));
 }
 
 compile();

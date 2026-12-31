@@ -393,14 +393,38 @@ export class PlayerCar {
     clusterScreen.rotation.x = -0.14;
     this.cockpitGroup.add(binnacle, clusterScreen);
 
-    // 3. Sacred 3D Dashboard Ganpati Idol (Bappa) right at the center of the dashboard!
+    // 3. Compact Sculpted 3D Dashboard Ganpati Idol (Bappa) fitted on dashboard center with dynamic outside-light shadow!
     const ganpatiIdol = this._buildDashboardGanpati();
-    ganpatiIdol.position.set(0.02, 0.982, 0.57);
-    ganpatiIdol.scale.setScalar(1.14);
-    ganpatiIdol.rotation.y = Math.PI + 0.36; // Angled warmly toward the right-hand driver seat (-X, -Z)!
-    const cabinDomeLight = new THREE.PointLight('#ffe0b5', 0.52, 1.75, 1.5);
-    cabinDomeLight.position.set(-0.08, 1.38, 0.34);
-    this.cockpitGroup.add(ganpatiIdol, cabinDomeLight);
+    ganpatiIdol.position.set(0.02, 0.982, 0.58);
+    ganpatiIdol.scale.setScalar(0.86);
+    ganpatiIdol.rotation.y = Math.PI + 0.32; // Angled warmly toward the right-hand driver seat (-X, -Z)!
+    this.ganpatiIdolGroup = ganpatiIdol;
+
+    // Dynamic soft contact + directional cast shadow on the dashboard deck driven by real outside sun/moon/street light!
+    const shCanvas = document.createElement('canvas');
+    shCanvas.width = 64; shCanvas.height = 64;
+    const shCtx = shCanvas.getContext('2d');
+    const shGrad = shCtx.createRadialGradient(32, 32, 4, 32, 32, 30);
+    shGrad.addColorStop(0, 'rgba(0, 0, 0, 0.78)');
+    shGrad.addColorStop(0.55, 'rgba(0, 0, 0, 0.34)');
+    shGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    shCtx.fillStyle = shGrad;
+    shCtx.fillRect(0, 0, 64, 64);
+    const shTex = new THREE.CanvasTexture(shCanvas);
+    this.ganpatiShadowMat = new THREE.MeshBasicMaterial({
+      map: shTex,
+      transparent: true,
+      opacity: 0.45,
+      depthWrite: false
+    });
+    this.ganpatiShadowMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 0.14), this.ganpatiShadowMat);
+    this.ganpatiShadowMesh.rotation.x = -Math.PI / 2;
+    this.ganpatiShadowMesh.position.set(0.02, 0.9835, 0.58);
+
+    // Subtle ambient cabin fill (dimmed so outside directional sun/moon light drives real 3D highlight & shadow!)
+    this.cabinDomeLight = new THREE.PointLight('#ffdfb0', 0.18, 1.4, 1.6);
+    this.cabinDomeLight.position.set(-0.08, 1.38, 0.34);
+    this.cockpitGroup.add(ganpatiIdol, this.ganpatiShadowMesh, this.cabinDomeLight);
 
     // 4. Right-Hand-Drive Steering Column & Live Rotating 3D Steering Wheel (x = -0.36)!
     const column = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.048, 0.3, 10), dashMat);
@@ -466,70 +490,144 @@ export class PlayerCar {
     this._renderDashCluster();
   }
 
-  // Authentic Shrimant Dagdusheth Halwai Ganpati Dashboard Idol seated on a 3D teak-and-gold pedestal!
+  // Compact Real 3D Sculpted Dagdusheth-Inspired Ganpati Dashboard Idol (pure PBR materials lit by outside light!)
   _buildDashboardGanpati() {
     const g = new THREE.Group();
 
-    const teakMat = new THREE.MeshStandardMaterial({ color: '#2b1812', roughness: 0.72, metalness: 0.06 });
-    const velvetMat = new THREE.MeshStandardMaterial({ color: '#6b141c', roughness: 0.88, metalness: 0.02 });
-    const goldMat = new THREE.MeshStandardMaterial({ color: '#cfa03c', roughness: 0.46, metalness: 0.36 });
-    const flameMat = new THREE.MeshBasicMaterial({ color: '#ffd985' });
+    const teakMat = new THREE.MeshStandardMaterial({ color: '#2b1812', roughness: 0.74, metalness: 0.05 });
+    const velvetMat = new THREE.MeshStandardMaterial({ color: '#6e141e', roughness: 0.88, metalness: 0.02 });
+    const brassGoldMat = new THREE.MeshStandardMaterial({ color: '#cfa03e', roughness: 0.38, metalness: 0.62 });
+    const warmSkinMat = new THREE.MeshStandardMaterial({ color: '#d89b66', roughness: 0.56, metalness: 0.14 });
+    const dhotiMat = new THREE.MeshStandardMaterial({ color: '#c94a1e', roughness: 0.74, metalness: 0.06 });
+    const tilakMat = new THREE.MeshStandardMaterial({ color: '#b81d18', roughness: 0.65, metalness: 0.05 });
+    const darkEyeMat = new THREE.MeshStandardMaterial({ color: '#1b1615', roughness: 0.4, metalness: 0.1 });
 
-    // 1. 3D Carved Teakwood, Crimson Velvet & Antique-Gold Dashboard Pedestal (Asana)
-    const basePlinth = new THREE.Mesh(new THREE.CylinderGeometry(0.066, 0.074, 0.011, 24), teakMat);
+    // 1. Carved Teakwood, Crimson Velvet & Lotus-Rim Pedestal (Asana)
+    const basePlinth = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.064, 0.011, 20), teakMat);
     basePlinth.position.y = 0.0055;
-    const goldTrim = new THREE.Mesh(new THREE.TorusGeometry(0.065, 0.0028, 8, 24), goldMat);
+    const goldTrim = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.0026, 8, 20), brassGoldMat);
     goldTrim.rotation.x = Math.PI / 2;
     goldTrim.position.y = 0.011;
-    const cushion = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.061, 0.006, 20), velvetMat);
-    cushion.position.y = 0.013;
+    const cushion = new THREE.Mesh(new THREE.CylinderGeometry(0.047, 0.051, 0.006, 18), velvetMat);
+    cushion.position.y = 0.0135;
     g.add(basePlinth, goldTrim, cushion);
 
-    // 2. Crisp High-Resolution Shrimant Dagdusheth Halwai Ganpati Murti (transparent alpha cutout + 3D relief depth!)
-    const loader = new THREE.TextureLoader();
-    const idolTex = loader.load('./idols/dagdusheth_ganpati.png');
-    idolTex.colorSpace = THREE.SRGBColorSpace;
-    idolTex.anisotropy = 8;
+    // 2. Sculpted Seated Legs (Folded Padmasana Dhoti) & Rounded Belly + Golden Sacred Thread
+    const foldedLegs = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.011, 10, 18), dhotiMat);
+    foldedLegs.rotation.x = Math.PI / 2;
+    foldedLegs.scale.set(1.18, 0.88, 1.0);
+    foldedLegs.position.set(0, 0.024, 0.003);
 
-    const idolGeo = new THREE.PlaneGeometry(0.168, 0.168);
-    const idolMat = new THREE.MeshStandardMaterial({
-      map: idolTex,
-      emissiveMap: idolTex,
-      emissive: '#f5d29c',
-      emissiveIntensity: 0.24,
-      transparent: true,
-      alphaTest: 0.08,
-      roughness: 0.56,
-      metalness: 0.1,
-      side: THREE.DoubleSide
-    });
+    const belly = new THREE.Mesh(new THREE.SphereGeometry(0.026, 16, 14), warmSkinMat);
+    belly.scale.set(1.06, 0.96, 0.94);
+    belly.position.set(0, 0.046, 0.003);
 
-    // Front sculptural face + subtle 3D depth relief layers so the idol reads solidly even when free-looking!
-    const idolFront = new THREE.Mesh(idolGeo, idolMat);
-    idolFront.position.set(0, 0.097, 0.003);
-    const idolBackMat = new THREE.MeshStandardMaterial({
-      map: idolTex,
-      color: '#5a3a18',
-      transparent: true,
-      alphaTest: 0.12,
-      roughness: 0.65,
-      metalness: 0.25,
-      side: THREE.DoubleSide
-    });
-    const idolMid = new THREE.Mesh(idolGeo, idolBackMat);
-    idolMid.position.set(0, 0.097, -0.002);
-    const idolBack = new THREE.Mesh(idolGeo, idolBackMat);
-    idolBack.position.set(0, 0.097, -0.007);
-    g.add(idolFront, idolMid, idolBack);
+    const waistBand = new THREE.Mesh(new THREE.TorusGeometry(0.025, 0.0035, 8, 18), brassGoldMat);
+    waistBand.rotation.x = Math.PI / 2;
+    waistBand.position.set(0, 0.033, 0.003);
 
-    // 3. Tiny 3D Brass Diya (Oil Lamp) resting on the front-right edge of the pedestal
-    const diyaBowl = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.007, 0.006, 12), goldMat);
-    diyaBowl.position.set(0.048, 0.014, 0.026);
-    const diyaFlame = new THREE.Mesh(new THREE.ConeGeometry(0.0032, 0.0095, 8), flameMat);
-    diyaFlame.position.set(0.048, 0.021, 0.026);
-    g.add(diyaBowl, diyaFlame);
+    const chest = new THREE.Mesh(new THREE.SphereGeometry(0.021, 14, 12), warmSkinMat);
+    chest.scale.set(1.15, 0.85, 0.88);
+    chest.position.set(0, 0.064, 0.0);
 
+    const necklace = new THREE.Mesh(new THREE.TorusGeometry(0.016, 0.0024, 8, 16), brassGoldMat);
+    necklace.rotation.x = Math.PI / 2 + 0.35;
+    necklace.position.set(0, 0.069, 0.006);
+
+    // 3. Sculpted Arms + Tiny Golden Modak in Left Palm
+    const armGeo = new THREE.CapsuleGeometry(0.0058, 0.02, 6, 10);
+    const armR = new THREE.Mesh(armGeo, warmSkinMat);
+    armR.position.set(-0.027, 0.056, 0.009);
+    armR.rotation.set(0.55, 0, 0.42);
+    const armL = new THREE.Mesh(armGeo, warmSkinMat);
+    armL.position.set(0.027, 0.053, 0.011);
+    armL.rotation.set(0.68, 0, -0.38);
+    const modak = new THREE.Mesh(new THREE.ConeGeometry(0.0052, 0.0085, 10), brassGoldMat);
+    modak.position.set(0.026, 0.045, 0.022);
+
+    // 4. Sculpted Head, Broad Elephant Ears, Smooth Curved Left-Turning Trunk & Eyes
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.021, 16, 14), warmSkinMat);
+    head.scale.set(0.98, 1.04, 0.96);
+    head.position.set(0, 0.089, 0.002);
+
+    const earGeo = new THREE.SphereGeometry(0.018, 12, 10);
+    const earL = new THREE.Mesh(earGeo, warmSkinMat);
+    earL.scale.set(0.95, 1.15, 0.24);
+    earL.position.set(0.024, 0.088, -0.004);
+    earL.rotation.y = -0.38;
+    const earR = new THREE.Mesh(earGeo, warmSkinMat);
+    earR.scale.set(0.95, 1.15, 0.24);
+    earR.position.set(-0.024, 0.088, -0.004);
+    earR.rotation.y = 0.38;
+
+    const trunkCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0.084, 0.017),
+      new THREE.Vector3(0.001, 0.072, 0.026),
+      new THREE.Vector3(0.005, 0.058, 0.027),
+      new THREE.Vector3(0.014, 0.052, 0.024)
+    ]);
+    const trunk = new THREE.Mesh(new THREE.TubeGeometry(trunkCurve, 14, 0.0052, 10, false), warmSkinMat);
+    const trunkTip = new THREE.Mesh(new THREE.SphereGeometry(0.0045, 8, 8), warmSkinMat);
+    trunkTip.position.set(0.014, 0.052, 0.024);
+
+    const eyeGeo = new THREE.SphereGeometry(0.0022, 8, 8);
+    const eyeL = new THREE.Mesh(eyeGeo, darkEyeMat);
+    eyeL.position.set(0.0072, 0.091, 0.019);
+    const eyeR = eyeL.clone();
+    eyeR.position.x = -0.0072;
+    const tilak = new THREE.Mesh(new THREE.BoxGeometry(0.0022, 0.0068, 0.002), tilakMat);
+    tilak.position.set(0, 0.096, 0.0205);
+
+    // 5. Iconic Tiered Golden Dagdusheth Mukut Crown + Ornate Brass Prabhaval Arch Halo!
+    const crownBase = new THREE.Mesh(new THREE.CylinderGeometry(0.0155, 0.0185, 0.012, 14), brassGoldMat);
+    crownBase.position.set(0, 0.107, 0.001);
+    const crownMid = new THREE.Mesh(new THREE.CylinderGeometry(0.0105, 0.015, 0.014, 14), brassGoldMat);
+    crownMid.position.set(0, 0.119, 0.001);
+    const crownTip = new THREE.Mesh(new THREE.ConeGeometry(0.0095, 0.016, 12), brassGoldMat);
+    crownTip.position.set(0, 0.133, 0.001);
+    const crownJewel = new THREE.Mesh(new THREE.SphereGeometry(0.0032, 8, 8), tilakMat);
+    crownJewel.position.set(0, 0.111, 0.0165);
+
+    const haloArch = new THREE.Mesh(new THREE.TorusGeometry(0.044, 0.0032, 8, 22, Math.PI), brassGoldMat);
+    haloArch.position.set(0, 0.088, -0.016);
+    const haloPillarGeo = new THREE.CylinderGeometry(0.0028, 0.0034, 0.072, 8);
+    const haloPL = new THREE.Mesh(haloPillarGeo, brassGoldMat);
+    haloPL.position.set(0.044, 0.052, -0.016);
+    const haloPR = haloPL.clone();
+    haloPR.position.x = -0.044;
+
+    g.add(
+      foldedLegs, belly, waistBand, chest, necklace, armR, armL, modak,
+      head, earL, earR, trunk, trunkTip, eyeL, eyeR, tilak,
+      crownBase, crownMid, crownTip, crownJewel, haloArch, haloPL, haloPR
+    );
     return g;
+  }
+
+  // Project outside directional sun/moon light onto dashboard plane so the 3D Ganpati idol's shadow shifts realistically!
+  updateGanpatiShadow(sunLight) {
+    if (!this.ganpatiShadowMesh || !this.cockpitGroup?.visible || !sunLight) return;
+    const worldDir = sunLight.position.clone().normalize();
+    // Transform world light vector into car's local dashboard frame (inverse of car yaw quaternion!)
+    const invQuat = this.group.quaternion.clone().invert();
+    const localLight = worldDir.applyQuaternion(invQuat);
+
+    // Shadow casts opposite to incoming horizontal light direction, lengthening at low sun/moon angles!
+    const elev = Math.max(0.22, Math.min(1.0, localLight.y));
+    const stretch = Math.min(0.068, (0.042 / elev) * (1 - elev * 0.45));
+    const offX = -localLight.x * stretch;
+    const offZ = -localLight.z * stretch;
+
+    this.ganpatiShadowMesh.position.set(0.02 + offX, 0.9835, 0.58 + offZ);
+    const lenScale = 0.85 + (1 - elev) * 0.95;
+    this.ganpatiShadowMesh.rotation.set(-Math.PI / 2, 0, Math.atan2(-localLight.x, -localLight.z));
+    this.ganpatiShadowMesh.scale.set(0.88, lenScale, 1);
+
+    const lightInt = sunLight.intensity || 0;
+    this.ganpatiShadowMat.opacity = Math.max(0.14, Math.min(0.68, 0.16 + lightInt * 0.24));
+    if (this.cabinDomeLight) {
+      this.cabinDomeLight.intensity = lightInt < 0.6 ? 0.28 : 0.12;
+    }
   }
 
   setInteriorView(active) {

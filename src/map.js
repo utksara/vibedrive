@@ -119,7 +119,7 @@ function fbm2D(x, z) {
 }
 
 export class StaticPuneMap {
-  constructor() {
+  constructor(heightfieldBuf = null) {
     this.loaderType = 'static';
     this.nodes = MAP_NODES;
     this.edges = [];
@@ -359,7 +359,8 @@ export class StaticPuneMap {
       this.parkingLotById[spec.id] = lot;
     }
 
-    // Pre-bake static 340x380 heightfield + road-distance grid covering expanded Pune + Old City + Lonavala
+    // Hydrate 340x380 heightfield + road-distance grid from precompiled static binary (< 5 ms!)
+    // Falls back to runtime CPU bake only if binary asset is unavailable.
     this.bounds = WORLD_BOUNDS;
     this.gridResX = 340;
     this.gridResZ = 380;
@@ -367,7 +368,37 @@ export class StaticPuneMap {
     this.gridSpanZ = WORLD_BOUNDS.maxZ - WORLD_BOUNDS.minZ;
     this.heightGrid = new Float32Array((this.gridResX + 1) * (this.gridResZ + 1));
     this.roadDistGrid = new Float32Array((this.gridResX + 1) * (this.gridResZ + 1));
-    this._bakeHeightfield();
+    this.hydratedFromBinary = false;
+    if (heightfieldBuf && this._hydrateHeightfieldBinary(heightfieldBuf)) {
+      this.hydratedFromBinary = true;
+    } else {
+      this._bakeHeightfield();
+    }
+  }
+
+  _hydrateHeightfieldBinary(buf) {
+    try {
+      const hdr = new Float32Array(buf, 0, 9);
+      const nx = Math.round(hdr[0]);
+      const nz = Math.round(hdr[1]);
+      const hMin = hdr[6];
+      const hScale = hdr[7];
+      const dMax = hdr[8];
+      const count = (nx + 1) * (nz + 1);
+      if (nx !== this.gridResX || nz !== this.gridResZ || buf.byteLength < 36 + count * 4) {
+        return false;
+      }
+      const hQuant = new Uint16Array(buf, 36, count);
+      const dQuant = new Uint16Array(buf, 36 + count * 2, count);
+      const inv65535 = 1 / 65535;
+      for (let i = 0; i < count; i++) {
+        this.heightGrid[i] = hMin + hQuant[i] * inv65535 * hScale;
+        this.roadDistGrid[i] = dQuant[i] * inv65535 * dMax;
+      }
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   getNeighborhoodAt(x, z) {
@@ -442,7 +473,7 @@ export class StaticPuneMap {
     // Off-road inside Old City (away from Parvati Hill access) is also restricted for outside cars!
     if (this.isInsideOldCity(x, z)) {
       const nearHillLink =
-        Math.hypot(x - 0, z - 560) < 42 ||
+        Math.hypot(x - 0, z - 420) < 42 ||
         Math.hypot(x - -230, z - 80) < 75 ||
         Math.hypot(x - 230, z - -120) < 75;
       if (!nearHillLink) return { id: 'old_city_zone', name: 'Old City Heritage Zone' };

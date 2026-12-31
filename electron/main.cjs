@@ -282,6 +282,26 @@ app.on('before-quit', () => {
 });
 
 app.whenReady().then(() => {
+  const ALLOWED_STATIC_BINS = new Set(['heightfield.bin', 'terrain_scatter.bin']);
+  ipcMain.handle('vibedrive:read-static-bin', async (_event, fileName) => {
+    if (!ALLOWED_STATIC_BINS.has(fileName)) return null;
+    const candidates = [
+      path.join(__dirname, '..', 'dist', 'static', fileName),
+      path.join(__dirname, '..', 'public', 'static', fileName)
+    ];
+    for (const p of candidates) {
+      try {
+        if (fs.existsSync(p)) {
+          const buf = await fs.promises.readFile(p);
+          return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+        }
+      } catch {
+        // Try next candidate
+      }
+    }
+    return null;
+  });
+
   ipcMain.handle('vibedrive:list-music', () => scanLocalMusicFiles());
 
   ipcMain.handle('vibedrive:read-music-file', async (_event, filePath) => {

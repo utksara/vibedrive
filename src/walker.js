@@ -683,12 +683,13 @@ export class FirstPersonWalker {
 
       // Resolve horizontal collisions against tall solid buildings (skip climbable parked cars & walkable buildings!)
       // Use a realistic trim shoulder radius (0.28m) indoors inside Flat 601 (30x30 ft) for effortless room navigation!
+      const homeZ = map.nodes.home?.z ?? 1460;
       const inCompactFlat =
         this.pos.y > 18.0 &&
         this.pos.x >= 32.2 &&
         this.pos.x <= 48.3 &&
-        this.pos.z >= 699.0 &&
-        this.pos.z <= 709.0;
+        this.pos.z >= homeZ + 39.0 &&
+        this.pos.z <= homeZ + 49.0;
       const bodyHalf = inCompactFlat ? 0.28 : 0.42;
       const humanObb = { x: nextX, z: nextZ, fx: 0, fz: 1, halfW: bodyHalf, halfL: bodyHalf, boundR: bodyHalf * 1.42 };
       for (let i = 0; i < map.buildingColliders.length; i++) {

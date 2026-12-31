@@ -9,6 +9,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { DESTINATIONS, TIMINGS, computeTrafficProfile } from './config.js';
 import { staticLoader } from './loaders/staticLoader.js';
 import { DynamicLoader } from './loaders/dynamicLoader.js';
+import { MultiResolutionManager } from './loaders/multiResLoader.js';
 import { StaticSkySystem } from './sky.js';
 import { StaticPuneMap } from './map.js';
 import { PuneWorld } from './world.js';
@@ -70,12 +71,43 @@ class VibeDriveGame {
     this._bindKeyboard();
     this._bindMouseLook();
 
-    // STATIC LOADER: Load & cache precompiled static Pune + Old City + Lonavala map, buildings & bus graph ONCE!
+    this.multiRes = null;
+    this.bootTimingMs = null;
+    this.bootReady = false;
+    this.clock = new THREE.Clock();
+    this.elapsed = 0;
+
+    this._boot();
+  }
+
+  async _boot() {
+    const bootStart = performance.now();
+
+    // STATIC LOADER: Hydrate precompiled static binaries (heightfield.bin + terrain_scatter.bin) via IPC / IndexedDB cache!
     this.staticLoader = staticLoader;
     this.dynamicLoader = new DynamicLoader(this.renderer);
-    this.map = this.staticLoader.loadSingletonAsset('static_pune_map', () => new StaticPuneMap());
-    this.world.buildStaticWorld(this.map, this.timingId);
-    this.buses = new MaharashtraBusSystem(this.scene);
+    const bins = await this.staticLoader.loadBinaryTerrainAssets();
+    this.map = this.staticLoader.loadSingletonAsset('static_pune_map', () => new StaticPuneMap(bins.heightfieldBuf));
+
+    // 4-TIER MULTI-RESOLUTION MANAGER (Loadable = { Data, Interaction }), explicitly excluding omnipresent globals!
+    this.multiRes = new MultiResolutionManager();
+    for (const omni of [
+      'sky_dome',
+      'sun_moon_stars',
+      'distant_sahyadri_ring',
+      'terrain_surface',
+      'global_fog',
+      'pmrem_reflections',
+      'audio_radio'
+    ]) {
+      this.multiRes.registerOmnipresent(omni);
+    }
+
+    this.world.buildStaticWorld(this.map, this.timingId, {
+      multiRes: this.multiRes,
+      terrainScatterBuf: bins.terrainScatterBuf
+    });
+    this.buses = new MaharashtraBusSystem(this.scene, this.multiRes);
     this.buses.buildStaticSheltersAndFleet(this.map);
     this.minimap = new StaticPuneMinimap(
       this.ui.el.minimapCanvas,
@@ -92,14 +124,24 @@ class VibeDriveGame {
       const home = this.map.nodes.home;
       this.player.placeAt(home.x - 4.5, home.z - 16, Math.PI, this.map);
     }
-    this.traffic.populate(this.map, this.timingId, null);
+    this.traffic.populate(this.map, this.timingId, null, this.multiRes);
 
     this.applyTiming(this.timingId);
     this.ui.selectTiming(this.timingId);
     this._recomputeGpsRoute(true);
 
+    // Populate initial FOV tiers immediately so frame 1 has zero pop-in!
+    this._updateMenuPreviewCamera();
+    this.multiRes.update(this.camera, this.camera.position, 0, { immediate: true });
+
+    this.bootTimingMs = Number((performance.now() - bootStart).toFixed(1));
+    this.bootReady = true;
+
     // Verification & debug hooks
     window.__vibedrive = {
+      isReady: () => Boolean(this.bootReady),
+      getBootTimingMs: () => this.bootTimingMs,
+      getMultiResStats: () => this.multiRes?.getStats() || null,
       setTiming: (id) => {
         if (TIMINGS[id]) this.ui.selectTiming(id);
       },
@@ -119,6 +161,9 @@ class VibeDriveGame {
       placeCar: (x, z, yaw, speed = 0) => {
         this.player.placeAt(x, z, yaw, this.map);
         this.player.speed = speed;
+        this.player.cameraInitialized = false;
+        this.player.updateCamera(this.camera, 0.016);
+        this.multiRes?.update(this.camera, this.player.pos, 0, { immediate: true });
         this._recomputeGpsRoute(true);
       },
       stepOutOfCar: () => this.stepOutOfCar(),
@@ -137,7 +182,11 @@ class VibeDriveGame {
       }),
       getLoaderStats: () => ({
         static: this.staticLoader.getStats(),
-        dynamic: this.dynamicLoader.getStats()
+        dynamic: this.dynamicLoader.getStats(),
+        mapHydratedFromBinary: Boolean(this.map?.hydratedFromBinary),
+        terrainHydratedFromBinary: Boolean(this.world?.terrainHydratedFromBinary),
+        flat601Mounted: Boolean(this.world?.flat601Mounted),
+        bootTimingMs: this.bootTimingMs
       }),
       getNeighborhoods: () => this.map.neighborhoods,
       getNeighborhoodAt: (x, z) => this.map.getNeighborhoodAt(x, z),
@@ -164,8 +213,11 @@ class VibeDriveGame {
         bus.stopTimer = 5.0;
         bus.currentStop = ev;
         bus.nextStopIdx = 0;
-        this.buses._refreshInteriorScreen(bus);
         this.buses._syncBusTransform(bus, this.map, 1.0);
+        if (this.mode === 'walking') {
+          this.multiRes?.update(this.camera, this.walker.pos, 0, { immediate: true });
+        }
+        this.buses._refreshInteriorScreen(bus);
         return {
           id: bus.id,
           routeNumber: bus.routeNumber,
@@ -180,8 +232,8 @@ class VibeDriveGame {
       toggleFlatLight: (id, state = null) => this.toggleFlatLight(id, state),
       getFlatLightStates: () => this.world?.getFlatLightStates?.() || {},
       getFlatDoorWindowStates: () => ({
-        mainDoorOpen: this.world?.flatMainDoor?.isOpen ?? null,
-        bedroomWindowOpen: this.world?.flatBedroomWindow?.isOpen ?? null
+        mainDoorOpen: this.world?.flatMainDoor?.isOpen ?? this.world?.flat601SavedDoorOpen ?? null,
+        bedroomWindowOpen: this.world?.flatBedroomWindow?.isOpen ?? this.world?.flat601SavedWindowOpen ?? null
       }),
       prayAtTemple: () => this.prayAtTemple(),
       getParvatiShrine: () => this.world.parvatiShrine,
@@ -200,6 +252,14 @@ class VibeDriveGame {
         this.walker.pos.set(x, groundY, z);
         if (yaw !== null) this.walker.yaw = yaw;
         this.walker.cameraInitialized = false;
+        const home = this.map?.nodes?.home;
+        if (home && groundY > 18 && Math.abs(x - home.x) < 60 && Math.abs(z - home.z) < 80) {
+          this.multiRes?.forceTier('flat601_interior', 1);
+        } else if (groundY < 8) {
+          this.multiRes?.forceTier('flat601_interior', 0);
+        }
+        this.walker.updateCamera(this.camera, 0.016);
+        this.multiRes?.update(this.camera, this.walker.pos, 0, { immediate: true });
       },
       toggleWalkPov: () => {
         this.walker.toggleViewMode();
@@ -341,8 +401,6 @@ class VibeDriveGame {
       })
     };
 
-    this.clock = new THREE.Clock();
-    this.elapsed = 0;
     this._loop();
   }
 
@@ -409,9 +467,14 @@ class VibeDriveGame {
 
     this.ui = new VibeUI({
       onSelectTiming: (id) => {
+        if (!this.bootReady) {
+          this.timingId = id;
+          return;
+        }
         this.applyTiming(id);
         if (this.map) {
-          this.traffic.populate(this.map, this.timingId, this.gpsTargetId && this.gpsTargetId !== 'home' ? this.gpsTargetId : null);
+          this.traffic.populate(this.map, this.timingId, this.gpsTargetId && this.gpsTargetId !== 'home' ? this.gpsTargetId : null, this.multiRes);
+          this.multiRes?.update(this.camera, this.mode === 'menu' ? this.camera.position : this.player.pos, 0, { immediate: true });
         }
       },
       onSelectPaint: (id) => {
@@ -824,6 +887,9 @@ class VibeDriveGame {
   }
 
   startDrive() {
+    if (!this.bootReady) return;
+    this.multiRes?.forceTier('flat601_interior', 0);
+    this.buses?.setRidingBus?.(null);
     this.walker.setVisible(false);
     this.mode = 'driving';
     this.activeTask = 'free_drive';
@@ -842,8 +908,11 @@ class VibeDriveGame {
       const home = this.map.nodes.home;
       this.player.placeAt(home.x - 4.5, home.z - 22, Math.PI, this.map);
     }
-    this.traffic.populate(this.map, this.timingId, null);
+    this.traffic.populate(this.map, this.timingId, null, this.multiRes);
     this._recomputeGpsRoute(true);
+    this.player.cameraInitialized = false;
+    this.player.updateCamera(this.camera, 0.016);
+    this.multiRes?.update(this.camera, this.player.pos, 0, { immediate: true });
 
     this.ui.updateCruiseLabel(false);
     this.ui.updateCameraLabel(this.player.getCameraModeName());
@@ -925,6 +994,12 @@ class VibeDriveGame {
           const hm = this.map.nodes.home?.marathiName;
           this.walkLocationName = hm ? `Home · ${hm}` : 'Home · Sahyadri Heights';
           this.lastDepartedSpotId = 'home';
+        } else if (insideLot.isTransitionParking || !DESTINATIONS[insideLot.id]) {
+          this.walkOrigin = 'old_town_parking';
+          this.lastDepartedSpotId = insideLot.id;
+          this.walkLocationName = insideLot.marathiName
+            ? `${insideLot.label} (${insideLot.marathiName})`
+            : insideLot.label;
         } else {
           this.walkOrigin = 'arrived_destination';
           this.destinationId = insideLot.id;
@@ -1142,8 +1217,10 @@ class VibeDriveGame {
     this.busLookYaw = 0;
     this.busLookPitch = 0.06;
     this.mode = 'riding_bus';
+    this.buses.setRidingBus(bus);
     this.ui.showScreen('riding_bus');
     this.buses.updateRidingCamera(bus, this.camera, this.busLookYaw, this.busLookPitch);
+    this.multiRes?.update(this.camera, bus.pos, 0, { immediate: true });
     return true;
   }
 
@@ -1159,12 +1236,14 @@ class VibeDriveGame {
     if (!this.buses.canAlightBus(this.ridingBus)) return false;
     const alight = this.buses.getAlightPosition(this.ridingBus, this.map);
     const stopName = this.ridingBus.currentStop?.stop?.name || 'Pune Bus Stop';
+    this.buses.setRidingBus(null);
     this.ridingBus = null;
     this.mode = 'walking';
     this.walkLocationName = stopName;
     this.walker.setVisible(true);
     this.walker.teleportToLiftFloor(alight.x, alight.y, alight.z, alight.yaw);
     this.walker.updateCamera(this.camera, 0.016);
+    this.multiRes?.update(this.camera, this.walker.pos, 0, { immediate: true });
     this.ui.showScreen('walking');
     return true;
   }
@@ -1224,8 +1303,11 @@ class VibeDriveGame {
     this.ui.playLiftCutscene(
       label,
       () => {
+        // On-Demand Flat 601 Interior Tier-1 mount on Floor 6 arrival, clean GPU disposal on Ground Floor return!
+        this.multiRes?.forceTier('flat601_interior', goingUp ? 1 : 0);
         this.walker.teleportToLiftFloor(dest.exitX, dest.y, dest.exitZ, dest.exitYaw);
         this.walker.updateCamera(this.camera, 0.016);
+        this.multiRes?.update(this.camera, this.walker.pos, 0, { immediate: true });
       },
       () => {
         this.liftCutsceneActive = false;
@@ -1270,6 +1352,8 @@ class VibeDriveGame {
 
   openMenu() {
     this.walker.setVisible(false);
+    this.buses?.setRidingBus?.(null);
+    this.multiRes?.forceTier?.('flat601_interior', 0);
     this.ridingBus = null;
     this.selectedInteractableId = null;
     this.world?.setInteractHighlight?.(null, false);
@@ -1389,9 +1473,10 @@ class VibeDriveGame {
         this.oldCityToastCooldown = 2.8;
         this.ui.showToast('Old City · No private cars allowed (City Buses & Walkers only; Parvati Hill road is open)');
       }
-      this.traffic.update(dt, this.map, this.player);
-      this.buses.update(dt, this.map, this.player, null);
+      this.traffic.update(dt, this.map, this.player, this.buses?.buses);
+      this.buses.update(dt, this.map, this.player, null, this.traffic?.vehicles);
       this.player.updateCamera(this.camera, dt);
+      this.player.updateGanpatiShadow?.(this.sunLight);
       this._checkArrival();
 
       // Recompute live dynamic GPS route every 0.35s when a map pin is active
@@ -1476,8 +1561,8 @@ class VibeDriveGame {
       this.radio.updateAmbient(this.player.speed, wfProx, true);
     } else if (this.mode === 'walking') {
       this.walker.update(dt, this.map, this.player, this.input);
-      this.traffic.update(dt, this.map, this.player);
-      this.buses.update(dt, this.map, this.player, null);
+      this.traffic.update(dt, this.map, this.player, this.buses?.buses);
+      this.buses.update(dt, this.map, this.player, null, this.traffic?.vehicles);
       this.walker.updateCamera(this.camera, dt);
 
       // Update hover raycast & 3D selection highlight strictly for nearby interactables!
@@ -1525,8 +1610,8 @@ class VibeDriveGame {
       const wfProx = Math.max(0, 1 - distWf / 260);
       this.radio.updateAmbient(0, wfProx, false);
     } else if (this.mode === 'riding_bus' && this.ridingBus) {
-      this.traffic.update(dt, this.map, this.player);
-      this.buses.update(dt, this.map, this.player, this.ridingBus);
+      this.traffic.update(dt, this.map, this.player, this.buses?.buses);
+      this.buses.update(dt, this.map, this.player, this.ridingBus, this.traffic?.vehicles);
       this.buses.updateRidingCamera(this.ridingBus, this.camera, this.busLookYaw, this.busLookPitch);
       const nh = this.map.getNeighborhoodAt(this.ridingBus.pos.x, this.ridingBus.pos.z);
       this.ui.updateBusRidingHud({ bus: this.ridingBus, neighborhoodName: nh?.name || 'Pune' });
@@ -1534,12 +1619,12 @@ class VibeDriveGame {
       const distWf = Math.hypot(this.ridingBus.pos.x - wfNode.x, this.ridingBus.pos.z - wfNode.z);
       this.radio.updateAmbient(this.ridingBus.speed * 0.7, Math.max(0, 1 - distWf / 260), true);
     } else if (this.mode === 'menu') {
-      this.traffic.update(dt, this.map, this.player);
-      this.buses.update(dt, this.map, this.player, null);
+      this.traffic.update(dt, this.map, this.player, this.buses?.buses);
+      this.buses.update(dt, this.map, this.player, null, this.traffic?.vehicles);
       this._updateMenuPreviewCamera();
       this.radio.updateAmbient(0, 0, false);
     } else {
-      this.buses.update(dt, this.map, this.player, null);
+      this.buses.update(dt, this.map, this.player, null, this.traffic?.vehicles);
       this._updateArrivalShowcaseCamera(dt);
       const wfProx = this.mode === 'arrived_destination' && this.destinationId === 'waterfall' ? 0.9 : 0;
       this.radio.updateAmbient(0, wfProx, false);
@@ -1556,6 +1641,7 @@ class VibeDriveGame {
         activeTargetId,
         trafficVehicles: this.traffic.vehicles,
         buses: this.buses?.buses || null,
+        busStops: this.buses?.stops || null,
         elapsed: this.elapsed,
         accentColor: TIMINGS[this.timingId].accentColor
       });
@@ -1570,6 +1656,7 @@ class VibeDriveGame {
           : this.mode === 'walking'
             ? this.walker.pos
             : this.player.pos;
+    this.multiRes?.update(this.camera, lightFocus, dt);
     this.world.update(dt, this.elapsed, this.mode === 'driving' ? activeTargetId : null, this.mode === 'driving', lightFocus);
     this.ui.updateVisualizer(this.radio.getVisualizerLevels(8));
 

@@ -73,6 +73,7 @@ export class StaticPuneMinimap {
     activeTargetId,
     trafficVehicles,
     buses = null,
+    busStops = null,
     elapsed,
     accentColor = '#6fffe9'
   }) {
@@ -232,6 +233,16 @@ export class StaticPuneMinimap {
         ctx.beginPath();
         ctx.arc(tp.x, tp.y, v.isTruck ? 1.6 : 1.15, 0, Math.PI * 2);
         ctx.fill();
+      }
+    }
+    if (busStops) {
+      ctx.fillStyle = '#5ce1e6';
+      ctx.strokeStyle = '#09121e';
+      ctx.lineWidth = 0.7;
+      for (const st of busStops) {
+        const sp = this.worldToMap(st.x, st.z);
+        ctx.fillRect(sp.x - 1.7, sp.y - 1.7, 3.4, 3.4);
+        ctx.strokeRect(sp.x - 1.7, sp.y - 1.7, 3.4, 3.4);
       }
     }
     if (buses) {
